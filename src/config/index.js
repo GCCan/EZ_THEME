@@ -352,7 +352,8 @@ export const config  = {
         "ss.example.org",
         "portal.example.com",
         "pages.example.org",
-        "localhost"
+        "localhost",
+        "127.0.0.1"
     ],
 
     // 验证码配置
