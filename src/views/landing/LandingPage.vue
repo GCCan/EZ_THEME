@@ -1,5 +1,5 @@
 <template>
-  <div class="landing-page" tabindex="0" :class="{ 'dark-theme': isDarkTheme, 'is-loaded': isLoaded }" ref="landingPageRef" @scroll.passive="handleScroll">
+  <div class="landing-page" :class="{ 'dark-theme': isDarkTheme, 'is-loaded': isLoaded }" ref="landingPageRef">
     
     <div ref="vantaRef" class="vanta-background" aria-hidden="true"></div>
     <div class="background-overlay" :class="{ 'is-dimmed': currentSection > 0 }" aria-hidden="true"></div>
@@ -21,7 +21,7 @@
       
       <!-- 第一屏：Hero -->
       <section class="fullpage-section section-hero">
-        <div class="content-container">
+        <div class="hero-container">
           <div class="hero-content">
             <img v-if="siteConfig.showLogo" src="/images/logo.png" :alt="siteConfig.siteName" width="64" height="64" decoding="async" class="hero-logo" />
             <h1 class="site-title">
@@ -142,9 +142,15 @@ import { IconChevronDown, IconArrowRight, IconBolt, IconWorld, IconShieldLock, I
 
 const router = useRouter();
 const isDarkTheme = ref(document.body.classList.contains('dark-theme'));
-const themeObserver = new MutationObserver(() => {
+// Only the landing route owns the document scroll and browser tint.
+const themeColor = document.createElement('meta');
+themeColor.name = 'theme-color';
+const syncLandingTheme = () => {
   isDarkTheme.value = document.body.classList.contains('dark-theme');
-});
+  themeColor.content = isDarkTheme.value ? '#090e13' : '#f5f8f6';
+  document.documentElement.style.setProperty('--landing-background', themeColor.content);
+};
+const themeObserver = new MutationObserver(syncLandingTheme);
 const siteConfig = SITE_CONFIG;
 const landingPageRef = ref(null);
 const vantaRef = ref(null);
@@ -196,21 +202,16 @@ let entranceFrame;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-// Keep navigation inside the same native scroll container as touch and wheel input.
 const goToSection = (index) => {
   if (index < 0 || index >= totalSections || isTransitioning.value) return;
-  const container = landingPageRef.value;
-  const section = container?.querySelectorAll('.fullpage-section')[index];
-  if (!section) return;
-  const top = section.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-  container.scrollTo({ top, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  const section = landingPageRef.value?.querySelectorAll('.fullpage-section')[index];
+  section?.scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
 };
 const updateCurrentSection = () => {
   scrollFrame = null;
-  const container = landingPageRef.value;
-  const sections = container?.querySelectorAll('.fullpage-section');
+  const sections = landingPageRef.value?.querySelectorAll('.fullpage-section');
   if (!sections) return;
-  const viewportMiddle = container.getBoundingClientRect().top + container.clientHeight / 2;
+  const viewportMiddle = window.innerHeight / 2;
   let active = 0;
   sections.forEach((section, index) => {
     if (section.getBoundingClientRect().top <= viewportMiddle) active = index;
@@ -230,12 +231,15 @@ const navigateToLogin = () => {
 };
 const handleArrowClick = () => currentSection.value < totalSections - 1 ? goToSection(currentSection.value + 1) : navigateToLogin();
 onMounted(() => {
+  syncLandingTheme();
+  document.head.prepend(themeColor);
+  document.documentElement.classList.add('landing-viewport');
   loadPlans();
+  window.addEventListener('scroll', handleScroll, { passive: true });
   window.addEventListener('resize', handleScroll, { passive: true });
   updateCurrentSection();
   entranceFrame = requestAnimationFrame(() => { isLoaded.value = true; });
   themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  isDarkTheme.value = document.body.classList.contains('dark-theme');
 });
 onUnmounted(() => {
   disposed = true;
@@ -243,10 +247,29 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleScroll);
   if (scrollFrame != null) cancelAnimationFrame(scrollFrame);
   themeObserver.disconnect();
+  window.removeEventListener('scroll', handleScroll);
+  document.documentElement.classList.remove('landing-viewport');
+  document.documentElement.style.removeProperty('--landing-background');
+  themeColor.remove();
   clearTimeout(transitionTimer);
   cancelAnimationFrame(entranceFrame);
 });
 </script>
+
+<style>
+/* Let browser chrome respond to document scrolling, including on touch devices. */
+html.landing-viewport,
+html.landing-viewport body,
+html.landing-viewport #app {
+  height: auto;
+  overflow: visible;
+  background-color: var(--landing-background);
+}
+html.landing-viewport {
+  scroll-snap-type: y mandatory;
+  scroll-behavior: auto;
+}
+</style>
 
 <style lang="scss" scoped>
 .landing-page {
@@ -256,27 +279,28 @@ onUnmounted(() => {
   --landing-border: rgba(32, 75, 73, .13);
   position: relative;
   width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scroll-snap-type: y mandatory;
-  overscroll-behavior-y: contain;
+  overflow-x: clip;
   color: var(--landing-ink);
-  background: #f5f8f6;
+  background: var(--landing-background, #f5f8f6);
   isolation: isolate;
   &.dark-theme {
     --landing-ink: #edf5f2;
     --landing-muted: #a1b5af;
     --landing-surface: rgba(17, 28, 33, .88);
     --landing-border: rgba(214, 241, 229, .14);
-    background: #090e13;
+    background: var(--landing-background, #090e13);
   }
   *, *::before, *::after { box-sizing: border-box; }
   button { font: inherit; cursor: pointer; }
   button:focus-visible { outline: 3px solid var(--theme-color); outline-offset: 5px; }
 }
-.vanta-background, .background-overlay { position: fixed; inset: 0; pointer-events: none; }
+// Keep the backdrop large enough while the browser toolbars animate.
+.vanta-background, .background-overlay {
+  position: fixed;
+  inset: 0;
+  min-height: 100lvh;
+  pointer-events: none;
+}
 .vanta-background {
   z-index: -3;
   background: radial-gradient(ellipse at 50% 42%, rgba(var(--theme-color-rgb), .17), transparent 60%);
@@ -308,7 +332,7 @@ onUnmounted(() => {
 .top-toolbar :deep(.theme-toggle), .top-toolbar :deep(.language-btn) { color: var(--landing-ink); background: var(--landing-surface); border: 1px solid var(--landing-border); box-shadow: none; }
 .sections-wrapper { width: 100%; }
 .fullpage-section { width: 100%; min-height: 100vh; min-height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; padding: calc(100px + env(safe-area-inset-top)) max(64px, env(safe-area-inset-right)) calc(90px + env(safe-area-inset-bottom)) max(64px, env(safe-area-inset-left)); display: flex; align-items: safe center; justify-content: center; }
-.content-container, .intro-container, .plans-container { width: 100%; margin: auto; text-align: center; }
+.hero-container, .intro-container, .plans-container { width: 100%; margin: auto; text-align: center; }
 .intro-container { max-width: 1080px; }
 .plans-container { max-width: 1120px; }
 .hero-content { display: flex; flex-direction: column; align-items: center; opacity: 0; transform: translateY(16px); transition: opacity .6s ease, transform .6s ease; }
