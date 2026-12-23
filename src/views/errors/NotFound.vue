@@ -44,7 +44,7 @@
 
 <script>
 
-import { ref, onMounted } from 'vue';
+import { onMounted, onBeforeUnmount } from 'vue';
 
 import { useRouter } from 'vue-router';
 
@@ -72,43 +72,15 @@ export default {
 
     const router = useRouter();
 
-    const countDown = ref(5);
-
-    
-
-
-    
-
-    const backToHome = () => {
-
-      router.push('/login');
-
-    };
-
-    
-
+    let redirectTimer;
     onMounted(() => {
-
-
-      
-
-      const timer = setInterval(() => {
-
-        countDown.value--;
-
-        if (countDown.value <= 0) {
-
-          clearInterval(timer);
-
-          backToHome();
-
-        }
-
-      }, 1000);
-
+      const initialRoute = router.currentRoute.value;
+      redirectTimer = setTimeout(() => {
+        // A leaving view can still be mounted during the route transition.
+        if (router.currentRoute.value === initialRoute) router.push('/login');
+      }, 5000);
     });
-
-    
+    onBeforeUnmount(() => clearTimeout(redirectTimer));
 
     const goBack = () => {
 
@@ -127,12 +99,6 @@ export default {
 
 
     return {
-
-      countDown,
-
-      backToHome,
-
-
 
       goBack,
 

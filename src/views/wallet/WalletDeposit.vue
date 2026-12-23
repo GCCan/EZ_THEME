@@ -77,20 +77,21 @@
               </template>
               <!-- 实际金额卡片 - 加载完成后显示 -->
               <template v-else>
-                <div
+                <button type="button"
                   v-for="(amount, index) in presetAmounts"
                   :key="index"
                   class="period-card"
+                  :aria-pressed="selectedAmount === amount"
                   :class="{ active: selectedAmount === amount }"
                   @click="selectAmount(amount)"
                 >
-                  <div class="period-card-inner">
-                    <div class="period-price">
+                  <span class="period-card-inner">
+                    <span class="period-price">
                       <span class="currency">{{ currencySymbol }}</span>
                       <span class="amount">{{ amount }}</span>
-                    </div>
-                  </div>
-                </div>
+                    </span>
+                  </span>
+                </button>
               </template>
             </div>
           </div>
@@ -594,7 +595,7 @@ onMounted(() => {
             .period-price {
               .currency,
               .amount {
-                color: var(--theme-color);
+                color: var(--theme-foreground);
               }
             }
           }

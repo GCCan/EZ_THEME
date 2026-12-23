@@ -3,6 +3,16 @@
  * Keep this broad enough to normalize existing pages while AppCard migration continues.
  */
 
+:root {
+  --surface-rest: 0 1px 2px rgb(20 35 60 / 4%), 0 4px 14px rgb(20 35 60 / 3%);
+  --surface-raised: 0 3px 6px rgb(20 35 60 / 5%), 0 10px 28px rgb(20 35 60 / 9%);
+}
+
+body.dark-theme {
+  --surface-rest: 0 2px 6px rgb(0 0 0 / 15%);
+  --surface-raised: 0 6px 24px rgb(0 0 0 / 32%);
+}
+
 :where(
   .dashboard-card,
   .stats-card,
@@ -25,58 +35,11 @@
 ) {
   background-color: var(--card-background) !important;
   border: 1px solid var(--card-border-color, var(--border-color)) !important;
-  box-shadow: none !important;
-}
-
-:where(
-  .dashboard-card,
-  .stats-card,
-  .plan-card,
-  .profile-card,
-  .order-card,
-  .period-card,
-  .formula-card,
-  .chart-card,
-  .alert-card,
-  .balance-card,
-  .deposit-card,
-  .doc-card,
-  .doc-item,
-  .node-item,
-  .ticket-item,
-  .reply-form,
-  .discount-calculation,
-  .order-summary
-):hover {
-  border-color: var(--card-hover-border-color, var(--theme-color)) !important;
-  box-shadow: none !important;
+  box-shadow: var(--surface-rest) !important;
   transform: none !important;
 }
 
-:where(
-  .dashboard-card,
-  .stats-card,
-  .plan-card,
-  .profile-card,
-  .order-card,
-  .period-card,
-  .formula-card,
-  .chart-card,
-  .alert-card,
-  .balance-card,
-  .deposit-card,
-  .doc-card,
-  .doc-item,
-  .node-item,
-  .ticket-item,
-  .reply-form,
-  .discount-calculation,
-  .order-summary
-) {
-  transform: none !important;
-}
-
-:where(.glassmorphism) {
+:where(.glassmorphism:not(.plan-card)) {
   background-color: var(--card-background) !important;
   border-color: var(--card-border-color, var(--border-color)) !important;
   box-shadow: none !important;
@@ -120,7 +83,7 @@
 :where(.period-tag.active) {
   background-color: rgba(var(--theme-color-rgb), 0.1) !important;
   border-color: var(--card-hover-border-color, var(--theme-color)) !important;
-  color: var(--theme-color) !important;
+  color: var(--theme-foreground) !important;
 }
 
 :where(.period-tag.disabled) {
@@ -152,21 +115,6 @@
   .action-btn.primary
 ) {
   border-color: var(--theme-color) !important;
-}
-
-:where(
-  .btn-purchase:hover,
-  .new-ticket-btn:hover,
-  .send-reply-btn:hover,
-  .submit-ticket-btn:hover,
-  .confirm-btn:hover,
-  .cancel-btn:hover,
-  .modal-btn:hover,
-  .action-btn:hover
-) {
-  box-shadow: none !important;
-  transform: none !important;
-  filter: none !important;
 }
 
 :where(
@@ -226,6 +174,36 @@
   text-shadow: none !important;
 }
 
+// Only interactive surfaces get a raised hover state.
+@media (hover: hover) and (pointer: fine) {
+  :is(.more-container .stats-card, .ticket-item, .doc-item, button.period-card):not(.active):hover {
+    border-color: var(--card-hover-border-color) !important;
+    box-shadow: var(--surface-raised) !important;
+  }
+}
+
+:is(.period-card, .ticket-item, .payment-method-item, .app-card).active,
+.app-card.app-card--active {
+  border-color: var(--theme-foreground) !important;
+  box-shadow: inset 0 0 0 1px var(--theme-foreground) !important;
+}
+
+button.period-card {
+  color: inherit;
+  text-align: inherit;
+}
+
+button:is(.btn-pay, .btn-primary, .btn-purchase, .new-ticket-btn, .submit-ticket-btn, .send-reply-btn, .confirm-btn, .login-button, .register-button, .action-btn.primary):enabled {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      box-shadow: 0 4px 12px rgba(var(--theme-color-rgb), 0.22) !important;
+    }
+  }
+  &:active {
+    box-shadow: inset 0 0 0 100px rgb(0 0 0 / 10%) !important;
+  }
+}
+
 :where(
   .shop-container,
   .orders-container,
@@ -256,8 +234,8 @@
 
 :where(
   .modal-card,
+  .modal-container:not(:has(> .modal-card)),
   .modal-content,
-  .modal-container,
   .notice-modal,
   .qrcode-modal,
   .auth-popup-container,
@@ -269,7 +247,7 @@
 ) {
   background-color: var(--card-background) !important;
   border: 1px solid var(--card-border-color, var(--border-color)) !important;
-  box-shadow: none !important;
+  box-shadow: var(--surface-raised) !important;
 }
 
 :where(

@@ -162,13 +162,14 @@
 
               <div class="period-cards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 15px; width: 100%;">
 
-                <div 
+                <button type="button"
 
                   v-for="(price, type) in availablePrices" 
 
                   :key="type"
 
                   class="period-card"
+                  :aria-pressed="selectedPriceType === type"
 
                   :class="{ 'active': selectedPriceType === type }"
 
@@ -176,21 +177,21 @@
 
                 >
 
-                  <div class="period-card-inner">
+                  <span class="period-card-inner">
 
-                    <div class="period-type">{{ $t(`shop.plan.price_options.${getPriceTypeKey(type)}`) }}</div>
+                    <span class="period-type">{{ $t(`shop.plan.price_options.${getPriceTypeKey(type)}`) }}</span>
 
-                    <div class="period-price">
+                    <span class="period-price">
 
                       <span class="currency">{{ currencySymbol }}</span>
 
                       <span class="amount">{{ (price / 100).toFixed(2) }}</span>
 
-                    </div>
+                    </span>
 
-                  </div>
+                  </span>
 
-                </div>
+                </button>
 
               </div>
 
@@ -1323,13 +1324,11 @@ export default {
 
 .order-confirm-container {
 
-  padding: 20px;
+  padding: 0 20px;
 
   display: flex;
 
   justify-content: center;
-
-  margin-top: 20px; 
 
   min-height: calc(100vh - 100px);
 
@@ -1341,8 +1340,6 @@ export default {
 
     max-width: 1200px; 
 
-    padding-bottom: 100px; 
-
   }
 
   
@@ -1351,7 +1348,7 @@ export default {
 
   .welcome-card {
 
-    margin-bottom: 24px;
+    margin-bottom: 20px;
 
     background-color: var(--card-bg-color);
 
@@ -1359,7 +1356,7 @@ export default {
 
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
 
-    padding: 20px;
+    padding: 16px 20px;
 
     border: 1px solid var(--border-color);
 
@@ -1385,7 +1382,7 @@ export default {
 
       align-items: center;
 
-      margin-bottom: 15px;
+      margin-bottom: 6px;
 
       
 
@@ -1583,7 +1580,7 @@ export default {
 
   .section-wrapper {
 
-    margin-bottom: 25px;
+    margin-bottom: 20px;
 
     
 
@@ -1593,7 +1590,7 @@ export default {
 
       font-weight: 600;
 
-      margin-bottom: 15px;
+      margin-bottom: 10px;
 
       color: var(--text-color);
 
@@ -1619,7 +1616,7 @@ export default {
 
         height: 18px;
 
-        background-color: var(--theme-color);
+        background-color: var(--theme-foreground);
 
         border-radius: 2px;
 
@@ -1641,9 +1638,9 @@ export default {
 
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
 
-    padding: 24px;
+    padding: 18px 20px;
 
-    margin-bottom: 25px;
+    margin-bottom: 20px;
 
     border: 1px solid var(--border-color);
 
@@ -1673,7 +1670,7 @@ export default {
 
       align-items: center;
 
-      margin-bottom: 20px;
+      margin-bottom: 12px;
 
       
 
@@ -1797,7 +1794,7 @@ export default {
 
             &.enabled {
 
-              color: var(--theme-color);
+              color: var(--theme-foreground);
 
             }
 
@@ -1989,7 +1986,7 @@ export default {
 
             .amount {
 
-              color: var(--theme-color);
+              color: var(--theme-foreground);
 
             }
 
@@ -2166,8 +2163,7 @@ export default {
       &::placeholder {
 
         color: var(--secondary-text-color);
-
-        opacity: 0.6;
+        opacity: 1;
 
       }
 
@@ -2439,7 +2435,7 @@ export default {
 
           font-weight: 700;
 
-          color: var(--theme-color);
+          color: var(--theme-foreground);
 
         }
 
@@ -2479,7 +2475,7 @@ export default {
 
     justify-content: space-between;
 
-    margin: 30px 0 40px 0;
+    margin: 20px 0 0;
 
     gap: 16px;
 
@@ -2835,7 +2831,7 @@ export default {
 
   .order-confirm-container {
 
-    margin-top: 15px;
+    padding: 0;
 
     
 
@@ -2879,7 +2875,7 @@ export default {
 
       z-index: 1;
 
-      margin: 24px 0 30px 0;
+      margin: 16px 0 0;
 
       display: flex;
 

@@ -405,13 +405,9 @@
               <div class="invite-link-wrapper">
                 <div class="input-with-icon">
                   <IconLink class="input-icon" />
-                  <input 
-                    type="text" 
-                    class="invite-link" 
-                    :value="inviteLink" 
-                    readonly
-                    :placeholder="$t('invite.inviteLink.placeholder')"
-                  />
+                  <div class="invite-link" dir="ltr" tabindex="0">
+                    {{ inviteLink || $t('invite.inviteLink.placeholder') }}
+                  </div>
                 </div>
                 <button class="btn-primary" @click="copyInviteLink">
                   <IconCopy class="btn-icon" />
@@ -1706,6 +1702,7 @@ export default {
     .input-with-icon {
       position: relative;
       flex: 1;
+      min-width: 0;
       
       .input-icon {
         position: absolute;
@@ -1721,38 +1718,26 @@ export default {
       
       .invite-link {
         width: 100%;
-        height: 42px;
-      border-radius: 8px;
-      border: 1px solid var(--border-color);
+        min-height: 42px;
+        padding: 10px 12px 10px 40px;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
         background-color: var(--input-bg-color, rgba(0, 0, 0, 0.03));
-        padding: 0 15px 0 40px;
-      color: var(--text-color);
-      font-size: 14px;
-        transition: all 0.3s ease;
-        outline: none;
-        box-sizing: border-box;
-        
-        &:focus {
-          border-color: var(--theme-color);
-          box-shadow: 0 0 0 2px rgba(var(--theme-color-rgb), 0.15);
-        }
-        
-        &::placeholder {
-          color: var(--placeholder-color, #aaa);
-        }
-        
-        &:hover:not(:focus) {
-          border-color: rgba(var(--theme-color-rgb), 0.3);
-          background-color: var(--input-hover-bg-color, rgba(0, 0, 0, 0.05));
-        }
-        
-        &:read-only {
-          cursor: pointer;
+        color: var(--text-color);
+        font-size: 14px;
+        line-height: 20px;
+        overflow-wrap: anywhere;
+        user-select: all;
+        cursor: text;
+
+        &:focus-visible {
+          outline: 2px solid var(--theme-foreground);
+          outline-offset: 2px;
         }
       }
     }
   }
-  
+
   .share-buttons {
     display: flex;
     gap: 10px;
@@ -2284,10 +2269,6 @@ export default {
       
       .input-with-icon {
         width: 100%;
-      
-      .invite-link {
-        width: 100%;
-        }
       }
       
       .btn-primary {
@@ -2409,10 +2390,6 @@ export default {
     &:hover:not(:focus) {
       background-color: var(--input-hover-bg-color, rgba(255, 255, 255, 0.12));
       border-color: rgba(var(--theme-color-rgb), 0.4);
-    }
-    
-    &::placeholder {
-      color: var(--placeholder-color, rgba(255, 255, 255, 0.4));
     }
   }
   

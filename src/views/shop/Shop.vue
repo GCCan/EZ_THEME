@@ -116,13 +116,14 @@
 
         <div class="filter-toggle-wrapper">
 
-          <div
+          <button type="button"
 
             v-for="filter in filters"
 
             :key="`${filter.value}-${currentLanguage}`"
 
             class="filter-option"
+            :aria-pressed="selectedFilter === filter.value"
 
             :class="{ 'active': selectedFilter === filter.value }"
 
@@ -130,17 +131,17 @@
 
           >
 
-            <div class="option-icon">
+            <span class="option-icon">
 
               <IconCircleCheck v-if="selectedFilter === filter.value" />
 
               <IconCircle v-else />
 
-            </div>
+            </span>
 
             <span class="option-text">{{ $t(`shop.filter.${filter.value}`) }}</span>
 
-          </div>
+          </button>
 
         </div>
 
@@ -258,13 +259,15 @@
 
                 <div class="period-labels">
 
-                  <span 
+                  <button type="button"
 
                     v-for="(price, type) in getPlanPrices(plan)" 
 
                     :key="type"
 
                     class="period-tag"
+                    :disabled="price === null"
+                    :aria-pressed="getDisplayPriceType(plan) === type"
 
                     :class="{ 
 
@@ -274,7 +277,7 @@
 
                     }"
 
-                    @click="price !== null && selectPlanPriceType(plan.id, type)"
+                    @click="selectPlanPriceType(plan.id, type)"
 
                   >
 
@@ -284,7 +287,7 @@
 
                     {{ $t(`shop.plan.price_options.${getPriceTypeKey(type)}`) }}
 
-                  </span>
+                  </button>
 
                 </div>
 
@@ -1706,7 +1709,7 @@ export default {
 
         margin-right: 15px;
 
-        color: var(--theme-color);
+        color: var(--theme-foreground);
 
       }
 
@@ -2029,6 +2032,8 @@ export default {
           
 
           .period-tag {
+            min-height: 34px;
+            @media (pointer: coarse) { min-height: 42px; }
 
             padding: 5px 10px;
 
@@ -2150,7 +2155,7 @@ export default {
 
           font-weight: 700;
 
-          color: var(--theme-color);
+          color: var(--theme-foreground);
 
         }
 
@@ -2168,7 +2173,7 @@ export default {
 
           &:first-child {
 
-            color: var(--theme-color);
+            color: var(--theme-foreground);
 
             font-weight: 700;
 
@@ -2182,7 +2187,7 @@ export default {
 
           font-weight: 700;
 
-          color: var(--theme-color);
+          color: var(--theme-foreground);
 
         }
 
@@ -2200,7 +2205,7 @@ export default {
 
           font-weight: 700;
 
-          color: var(--theme-color);
+          color: var(--theme-foreground);
 
         }
 
@@ -2248,7 +2253,7 @@ export default {
 
           &.enabled {
 
-            color: var(--theme-color);
+            color: var(--theme-foreground);
 
           }
 
@@ -2558,7 +2563,7 @@ export default {
 
           .option-icon {
 
-            color: var(--theme-color);
+            color: var(--theme-foreground);
 
           }
 
@@ -2644,7 +2649,7 @@ export default {
 
     .info-icon {
 
-      color: var(--theme-color);
+      color: var(--theme-foreground);
 
       opacity: 0.7;
 

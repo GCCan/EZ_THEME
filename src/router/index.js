@@ -2,7 +2,7 @@
 
 import { createRouter, createWebHashHistory } from 'vue-router';
 
-import { SITE_CONFIG, DEFAULT_CONFIG, isBrowserRestricted, TRAFFICLOG_CONFIG, isXiaoV2board, AUTH_LAYOUT_CONFIG, NAVIGATION_CONFIG } from '@/utils/baseConfig';
+import { SITE_CONFIG, DEFAULT_CONFIG, isBrowserRestricted, TRAFFICLOG_CONFIG, isXiaoV2board, AUTH_LAYOUT_CONFIG, NAVIGATION_CONFIG, CUSTOMER_SERVICE_CONFIG } from '@/utils/baseConfig';
 
 import i18n from '@/i18n';
 import { reloadMessages } from '@/i18n';
@@ -259,6 +259,11 @@ const routes = [
     name: 'CustomerService',
 
     component: CustomerService,
+    beforeEnter: () => {
+      if (!CUSTOMER_SERVICE_CONFIG.enabled) {
+        return localStorage.getItem('token') ? '/dashboard' : '/';
+      }
+    },
 
     meta: {
 

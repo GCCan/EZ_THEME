@@ -334,9 +334,10 @@
 
             <div class="payment-methods" v-if="!loading.methods">
 
-              <div 
+              <button type="button"
 
-                class="payment-method-item" 
+                class="payment-method-item"
+                :aria-pressed="selectedMethod === method.id"
 
                 v-for="method in paymentMethods" 
 
@@ -348,35 +349,35 @@
 
               >
 
-                <div class="method-icon">
+                <span class="method-icon">
 
                   <IconCreditCard v-if="!method.icon" />
 
-                  <img v-else :src="method.icon" :alt="method.name" />
+                  <img v-else :src="method.icon" alt="" />
 
-                </div>
+                </span>
 
-                <div class="method-details">
+                <span class="method-details">
 
-                  <div class="method-name">{{ method.name }}</div>
+                  <span class="method-name">{{ method.name }}</span>
 
-                  <div class="method-fee" v-if="method.handling_fee_percent || method.handling_fee_fixed">
+                  <span class="method-fee" v-if="method.handling_fee_percent || method.handling_fee_fixed">
 
                     {{ formatFee(method) }}
 
-                  </div>
+                  </span>
 
-                </div>
+                </span>
 
-                <div class="method-check">
+                <span class="method-check">
 
                   <IconCircleCheck v-if="selectedMethod === method.id" />
 
                   <IconCircle v-else />
 
-                </div>
+                </span>
 
-              </div>
+              </button>
 
             </div>
 
@@ -2229,7 +2230,7 @@ export default {
 
           font-weight: 600;
 
-          color: var(--theme-color);
+          color: var(--theme-foreground);
 
         }
 
@@ -2263,7 +2264,7 @@ export default {
 
           font-weight: 700;
 
-          color: var(--theme-color);
+          color: var(--theme-foreground);
 
         }
 
@@ -2310,50 +2311,27 @@ export default {
   .payment-methods {
 
     .payment-method-item {
-
       display: flex;
-
       align-items: center;
-
+      width: 100%;
+      text-align: start;
       padding: 15px;
-
       border-radius: 10px;
-
       margin-bottom: 12px;
-
-      cursor: pointer;
-
-      transition: all 0.3s ease;
-
+      transition: background-color 160ms ease, border-color 160ms ease;
       border: 1px solid var(--border-color);
 
-      
-
-      &:hover {
-
-        border-color: rgba(var(--theme-color-rgb), 0.5);
-
-        background-color: rgba(var(--theme-color-rgb), 0.05);
-
-        transform: translateY(-2px);
-
+      @media (hover: hover) {
+        &:hover {
+          border-color: var(--card-hover-border-color);
+          background-color: rgba(var(--theme-color-rgb), 0.05);
+        }
       }
-
-      
 
       &.active {
-
         border-color: var(--theme-color);
-
         background-color: rgba(var(--theme-color-rgb), 0.1);
-
-        transform: translateY(-2px);
-
-        box-shadow: 0 4px 15px rgba(var(--theme-color-rgb), 0.15);
-
       }
-
-      
 
       .method-icon {
 
@@ -2369,7 +2347,7 @@ export default {
 
         margin-right: 15px;
 
-        color: var(--theme-color);
+        color: var(--theme-foreground);
 
         
 
@@ -2396,6 +2374,8 @@ export default {
         
 
         .method-name {
+          display: block;
+          overflow-wrap: anywhere;
 
           font-weight: 600;
 
@@ -2421,7 +2401,7 @@ export default {
 
       .method-check {
 
-        color: var(--theme-color);
+        color: var(--theme-foreground);
 
       }
 
@@ -3465,7 +3445,7 @@ export default {
 
             background-color: rgba(var(--theme-color-rgb), 0.15);
 
-            color: var(--theme-color);
+            color: var(--theme-foreground);
 
             
 
@@ -3565,7 +3545,7 @@ export default {
 
             font-size: 14px;
 
-            color: var(--theme-color);
+            color: var(--theme-foreground);
 
             cursor: pointer;
 

@@ -3,10 +3,10 @@
     <!-- 静态布局容器，包含不需要过渡效果的菜单和按钮 -->
     <div class="static-layout" v-if="$route.meta.requiresAuth">
       <!-- 网站名称 -->
-      <div class="site-logo" @click="$router.push('/landing')">
+      <router-link class="site-logo" to="/landing">
         <img v-if="siteConfig.showLogo" src="/images/logo.png" alt="Logo" class="site-logo-img" />
-        {{ siteConfig.siteName }}
-      </div>
+        <span>{{ siteConfig.siteName }}</span>
+      </router-link>
       
       <!-- 顶部导航栏 - 保持不变 -->
       <SlideTabsNav />
@@ -17,7 +17,8 @@
         <LanguageSelector />
         <button 
           v-if="PROFILE_CONFIG.showGiftCardRedeem" 
-          class="gift-btn" 
+          class="gift-btn"
+          :aria-label="$t('profile.giftCard')"
           @click="$router.push('/profile')"
         >
           <IconGift :size="20" />
@@ -279,9 +280,14 @@ export default {
   left: 25px;
   font-size: 20px;  
   font-weight: 700;
-  color: var(--theme-color);
+  color: var(--theme-foreground);
   z-index: 110;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  max-width: 200px;
+  span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   letter-spacing: -0.5px;
   background-color: rgba(255, 255, 255, 0.7);
   backdrop-filter: blur(8px);
@@ -331,7 +337,7 @@ export default {
     border-radius: 50%;
     background-color: rgba(var(--theme-color-rgb), 0.1);
     border: 1px solid rgba(var(--theme-color-rgb), 0.3);
-    color: var(--theme-color);
+    color: var(--theme-foreground);
     cursor: pointer;
     transition: all 0.3s ease;
     
@@ -345,8 +351,9 @@ export default {
 
 @media (max-width: 768px) {
   .site-logo {
-    top: 12px;  
-    left: 20px;
+    top: 12px;
+    left: 12px;
+    max-width: calc(100% - 214px);
     font-size: 20px;  
     padding: 5px 10px;
     border-radius: 8px;
@@ -354,8 +361,8 @@ export default {
   
   .top-toolbar {
     top: 12px;  
-    right: 20px;
-    gap: 10px;
+    right: 12px;
+    gap: 8px;
   }
   
   
@@ -366,9 +373,12 @@ export default {
 }
 
 
-.page-transition-enter-active,
+.page-transition-enter-active {
+  transition: opacity 160ms ease-out;
+}
+
 .page-transition-leave-active {
-  transition: opacity 0.3s ease;
+  transition: opacity 80ms ease-in;
 }
 
 .page-transition-enter-from {
@@ -443,6 +453,15 @@ html {
   &::after, &::before {
     display: none !important;
     content: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html, body, .static-layout *, .main-board *, .page-transition-enter-active, .page-transition-leave-active {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
   }
 }
 </style>
