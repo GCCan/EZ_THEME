@@ -48,7 +48,10 @@ a {
 button {
   cursor: pointer;
   font-family: inherit;
-  outline: none;
+  &:focus-visible {
+    outline: 2px solid var(--theme-color, currentColor);
+    outline-offset: 3px;
+  }
   border: none;
   background: none;
 }

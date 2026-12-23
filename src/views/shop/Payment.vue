@@ -524,12 +524,15 @@
 
 
 
-              <!-- 检测状态和取消订单按钮一行，取消在左，检测在右 -->
+            </template>
 
-              <div class="btn-group action-row" v-if="orderDetail.total_amount > 0">
-
-                <button 
-
+            <!-- 开通中仍可查询，避免重复支付或取消 -->
+            <div
+              v-if="!loading.order && !paymentSuccessful && (orderDetail.status === 1 || (orderDetail.status === 0 && orderDetail.total_amount > 0))"
+              class="btn-group action-row"
+            >
+                <button
+                  v-if="orderDetail.status === 0"
                   class="btn-back secondary-action" 
 
                   @click="cancelCurrentOrder"
@@ -554,13 +557,13 @@
 
                   @click="checkPaymentStatus"
 
-                  :disabled="(orderDetail.total_amount > 0 && !selectedMethod) || loading.checking || loading.paying"
+                  :disabled="loading.checking || loading.paying"
+                  :aria-busy="loading.checking"
 
                 >
 
                   <IconRefresh v-if="!loading.checking" :size="18" />
-
-                  <div v-else class="loader"></div>
+                  <IconLoader2 v-else :size="18" class="rotating-icon" />
 
                   <span>{{ $t('payment.check_payment') }}</span>
 
@@ -568,7 +571,7 @@
 
               </div>
 
-            </template>
+
 
           </div>
 
@@ -784,9 +787,10 @@
 
               </button>
 
-              <button class="btn-primary" @click="checkPayment">
+              <button class="btn-primary" @click="checkPaymentStatus" :disabled="loading.checking || loading.paying" :aria-busy="loading.checking">
 
-                <IconRefresh :size="18" />
+                <IconRefresh v-if="!loading.checking" :size="18" />
+                <IconLoader2 v-else :size="18" class="rotating-icon" />
 
                 <span>{{ $t('payment.check_payment') }}</span>
 
@@ -1283,6 +1287,7 @@ export default {
         
 
         await performPaymentCheck();
+        if (orderDetail.value.status === 2) return;
 
         
 
@@ -1308,74 +1313,21 @@ export default {
 
           
 
-          if (PAYMENT_CONFIG.autoCheckPayment) {
-
-            let checkCount = 0;
-
-            
-
-            paymentCheckTimer.value = setInterval(() => {
-
-              checkCount++;
-
-              
-
-              performPaymentCheck();
-
-              
-
-              if (PAYMENT_CONFIG.autoCheckMaxTimes > 0 && checkCount >= PAYMENT_CONFIG.autoCheckMaxTimes) {
-
-                clearInterval(paymentCheckTimer.value);
-
-                loading.checking = false;
-
-                
-
-                if (!paymentSuccessful.value) {
-
-                  showToast(t('payment.check_timeout'), 'info');
-
-                }
-
-              }
-
-            }, PAYMENT_CONFIG.autoCheckInterval);
-
-          } else {
-
-            let checkCount = 0;
-
-            paymentCheckTimer.value = setInterval(() => {
-
-              checkCount++;
-
-              
-
-              performPaymentCheck();
-
-              
-
-              if (checkCount >= 2) {
-
-                clearInterval(paymentCheckTimer.value);
-
-                loading.checking = false;
-
-                
-
-                if (!paymentSuccessful.value) {
-
-                  showToast(t('payment.check_timeout'), 'info');
-
-                }
-
-              }
-
-            }, 5000);
-
-          }
-
+          const { autoCheckPayment, autoCheckMaxTimes, autoCheckInterval } = PAYMENT_CONFIG;
+          const limit = autoCheckPayment ? autoCheckMaxTimes : 2;
+          let checkCount = 0;
+          const timer = setInterval(async () => {
+            if (checkingStatus) return;
+            checkCount++;
+            await performPaymentCheck();
+            if (paymentCheckTimer.value !== timer) return;
+            if (limit > 0 && checkCount >= limit) {
+              clearInterval(timer);
+              paymentCheckTimer.value = null;
+              showToast(t('payment.check_timeout'), 'info');
+            }
+          }, autoCheckPayment ? autoCheckInterval : 5000);
+          paymentCheckTimer.value = timer;
         }
 
       } catch (error) {
@@ -1392,109 +1344,51 @@ export default {
 
     
 
-    const performPaymentCheck = async (suppressToast = false) => {
+    let checkingStatus = false;
+    let manualFeedback = false;
+    const performPaymentCheck = async (suppressToast = false, manual = false) => {
+      if (paymentSuccessful.value || orderDetail.value.status === 2) return;
+      if (checkingStatus) {
+        if (manual) {
+          loading.checking = true;
+          manualFeedback = true;
+        }
+        return;
+      }
+      checkingStatus = true;
+      manualFeedback = manual;
+      if (manual) loading.checking = true;
 
       try {
+        const { data: status } = await checkOrderStatus(orderDetail.value.trade_no);
+        if (paymentSuccessful.value || orderDetail.value.status === 2) return;
 
-        const response = await checkOrderStatus(orderDetail.value.trade_no);
-
-        
-
-        if (response.data === 1) {
-
-          orderDetail.value.status = response.data;
-
-          
-
-          setTimeout(() => {
-
-            const statusElement = document.querySelector('.order-status-notice');
-
-            if (statusElement) {
-
-              statusElement.classList.add('status-transition');
-
-            }
-
-            
-
-            orderDetail.value.status = 3;
-
-            
-
-            handlePaymentSuccess(!suppressToast);
-
-          }, 1000);
-
-        }
-
-        else if (response.data !== 0 && response.data !== 2) {
-
-          orderDetail.value.status = response.data;
-
-          
-
-          handlePaymentSuccess(!suppressToast);
-
-        } else if (response.data === 2) {
-
-          if (paymentCheckTimer.value) {
-
-            clearInterval(paymentCheckTimer.value);
-
-            paymentCheckTimer.value = null;
-
-          }
-
-          
-
-          if (!suppressToast) {
-
-            showToast(t('payment.order_cancelled'), 'warning');
-
-          }
-
-          loading.checking = false;
-
-          loading.paying = false;
-
-          
-
-          orderDetail.value.status = response.data;
-
-          
-
+        if (status === 0) {
+          if (manualFeedback) showToast(t('payment.payment_pending'), 'info');
+        } else if (status === 1) {
+          orderDetail.value.status = status;
           closePaymentModal();
-
+          if (manualFeedback) showToast(t('payment.payment_processing'), 'info');
+        } else if (status === 2) {
+          clearInterval(paymentCheckTimer.value);
+          paymentCheckTimer.value = null;
+          orderDetail.value.status = status;
+          closePaymentModal();
+          if (!suppressToast) showToast(t('payment.order_cancelled'), 'warning');
+        } else if (status === 3 || status === 4) {
+          orderDetail.value.status = status;
+          handlePaymentSuccess(!suppressToast);
+        } else if (manualFeedback) {
+          showToast(t('payment.check_failed'), 'error');
         }
-
-        
-
-        if (orderDetail.value.total_amount === 0) {
-
-          loading.checking = false;
-
-          loading.paying = false;
-
-        }
-
       } catch (error) {
-
         console.error('检查支付状态失败:', error);
-
-        if (orderDetail.value.total_amount === 0) {
-
-          loading.checking = false;
-
-          loading.paying = false;
-
-        }
-
+        if (manualFeedback) showToast(t('payment.check_failed'), 'error');
+      } finally {
+        checkingStatus = false;
+        if (manualFeedback || orderDetail.value.total_amount === 0) loading.checking = false;
       }
-
     };
-
-    
 
     const handlePaymentSuccess = (showNotification = true) => {
 
@@ -1864,65 +1758,7 @@ export default {
 
     
 
-    const checkPaymentStatus = async () => {
-
-      loading.checking = true;
-
-      try {
-
-        const response = await checkOrderStatus(orderDetail.value.trade_no);
-
-        
-
-        if (response.data === 0) {
-
-          showToast(t('payment.payment_pending'), 'info');
-
-        } else if (response.data === 2) {
-
-          showToast(t('payment.order_cancelled'), 'warning');
-
-          
-
-          if (paymentCheckTimer.value) {
-
-            clearInterval(paymentCheckTimer.value);
-
-            paymentCheckTimer.value = null;
-
-          }
-
-          
-
-          orderDetail.value.status = response.data;
-
-          
-
-        } else {
-
-          orderDetail.value.status = response.data;
-
-          handlePaymentSuccess();
-
-        }
-
-      } catch (error) {
-
-        console.error('检查支付状态失败:', error);
-
-        showToast(t('payment.check_failed'), 'error');
-
-      } finally {
-
-        loading.checking = false;
-
-        loading.paying = false;
-
-      }
-
-    };
-
-    
+    const checkPaymentStatus = () => performPaymentCheck(false, true);
 
     const getStatusText = (status) => {
 
@@ -2703,8 +2539,6 @@ export default {
 
           width: 100%;
 
-          height: 48px;
-
           min-height: 48px;
 
           padding: 10px 24px;
@@ -2777,7 +2611,8 @@ export default {
 
     .btn-back, .btn-pay, .btn-check, .btn-continue {
 
-      height: 48px;
+      min-height: 48px;
+      overflow-wrap: anywhere;
 
       display: flex;
 
@@ -2820,8 +2655,6 @@ export default {
       @media (max-width: 480px) {
 
         width: 100%;
-
-        height: 48px;
 
         min-height: 48px;
 
@@ -3492,7 +3325,12 @@ export default {
       width: 100%;
 
       max-width: 400px;
-
+      min-width: 0;
+      max-height: calc(100vh - 40px);
+      max-height: calc(100dvh - 40px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-radius: 20px;
       margin: 20px;
 
       will-change: transform, opacity;
@@ -3690,6 +3528,8 @@ export default {
           
 
           canvas, svg {
+            max-width: 100%;
+            height: auto;
 
             border-radius: 8px;
 
@@ -3715,7 +3555,7 @@ export default {
 
             border: 1px solid var(--border-color);
 
-            border-radius: 8px;
+            border-radius: 10px;
 
             display: inline-flex;
 
@@ -3752,6 +3592,7 @@ export default {
         .modal-footer {
 
     padding: 16px 24px 28px;
+    @media (max-width: 400px) { flex-direction: column-reverse; gap: 10px; }
 
     display: flex;
 
@@ -3763,13 +3604,17 @@ export default {
 
       flex: 1;
 
-      height: 46px;
+      min-height: 46px;
+      padding: 8px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      &:disabled { opacity: 0.65; cursor: wait; }
 
-      border-radius: 14px;
+      border-radius: 10px;
 
       border: none;
 
-      font-size: 15px;
+      font-size: 14px;
 
       font-weight: 600;
 
@@ -4268,14 +4113,6 @@ export default {
 
   
 
-  &.status-transition {
-
-    animation: status-change 0.5s ease;
-
-  }
-
-  
-
   .status-icon {
 
     flex-shrink: 0;
@@ -4302,7 +4139,7 @@ export default {
 
       margin: 0 0 0.5rem;
 
-      font-size: 1.2rem;
+      font-size: 16px;
 
       font-weight: 600;
 
@@ -4316,7 +4153,7 @@ export default {
 
       margin: 0;
 
-      font-size: 0.95rem;
+      font-size: 14px;
 
       line-height: 1.4;
 
@@ -4553,34 +4390,6 @@ export default {
 
 
 
-
-@keyframes status-change {
-
-  0% {
-
-    transform: scale(1);
-
-    opacity: 1;
-
-  }
-
-  50% {
-
-    transform: scale(1.05);
-
-    opacity: 0.8;
-
-  }
-
-  100% {
-
-    transform: scale(1);
-
-    opacity: 1;
-
-  }
-
-}
 
 // Portaled overlays share the page styles without adding a layout box.
 .payment-overlays {
