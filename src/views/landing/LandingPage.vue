@@ -186,6 +186,7 @@ let transitionTimer;
 let entranceFrame;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const indicatorsHidden = window.matchMedia('(max-width: 900px)');
 
 const goToSection = (index) => {
   if (index < 0 || index >= totalSections || isTransitioning.value) return;
@@ -206,6 +207,19 @@ const updateCurrentSection = () => {
 const handleScroll = () => {
   if (scrollFrame == null) scrollFrame = requestAnimationFrame(updateCurrentSection);
 };
+const stopIndicatorTracking = () => {
+  window.removeEventListener('scroll', handleScroll);
+  window.removeEventListener('resize', handleScroll);
+  if (scrollFrame != null) cancelAnimationFrame(scrollFrame);
+  scrollFrame = null;
+};
+const syncIndicatorTracking = () => {
+  // The mobile layout has no visible section indicators to update.
+  if (indicatorsHidden.matches) return stopIndicatorTracking();
+  window.addEventListener('scroll', handleScroll, { passive: true });
+  window.addEventListener('resize', handleScroll, { passive: true });
+  handleScroll();
+};
 const navigateToLogin = () => {
   if (isTransitioning.value) return;
   isTransitioning.value = true;
@@ -220,17 +234,15 @@ onMounted(() => {
   document.head.prepend(themeColor);
   document.documentElement.classList.add('landing-viewport');
   loadPlans();
-  window.addEventListener('scroll', handleScroll, { passive: true });
-  window.addEventListener('resize', handleScroll, { passive: true });
-  updateCurrentSection();
+  indicatorsHidden.addEventListener('change', syncIndicatorTracking);
+  syncIndicatorTracking();
   entranceFrame = requestAnimationFrame(() => { isLoaded.value = true; });
 });
 onUnmounted(() => {
   disposed = true;
   plansAbortController.abort();
-  window.removeEventListener('resize', handleScroll);
-  if (scrollFrame != null) cancelAnimationFrame(scrollFrame);
-  window.removeEventListener('scroll', handleScroll);
+  indicatorsHidden.removeEventListener('change', syncIndicatorTracking);
+  stopIndicatorTracking();
   document.documentElement.classList.remove('landing-viewport');
   document.documentElement.style.removeProperty('--landing-background');
   themeColor.remove();
@@ -249,8 +261,10 @@ html.landing-viewport #app {
   background-color: var(--landing-background);
 }
 html.landing-viewport {
-  scroll-snap-type: y proximity;
   scroll-behavior: auto;
+}
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+  html.landing-viewport { scroll-snap-type: y proximity; }
 }
 </style>
 
@@ -315,7 +329,6 @@ html.landing-viewport {
   align-items: center;
   padding: calc(88px + env(safe-area-inset-top)) max(7vw, env(safe-area-inset-right)) calc(78px + env(safe-area-inset-bottom)) max(7vw, env(safe-area-inset-left));
 }
-.section-hero { min-height: 100dvh; }
 .hero-container, .intro-container, .plans-container { width: 100%; min-width: 0; margin-inline: auto; max-width: 1240px; }
 .hero-container {
   display: grid;
@@ -507,7 +520,14 @@ html.landing-viewport {
     position: relative;
     width: 100vw;
     height: min(102vw, 43svh);
-    mask-image: linear-gradient(to bottom, transparent, black 20%, black 63%, transparent);
+    mask-image: none;
+    // Fade into the solid background without masking the animated SVG.
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, var(--landing-background), transparent 20%, transparent 63%, var(--landing-background));
+    }
   }
   .hero-earth {
     width: min(145vw, 85svh);

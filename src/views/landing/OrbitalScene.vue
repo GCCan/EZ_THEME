@@ -56,7 +56,7 @@ const stars = Array.from({ length: 168 }, (_, i) => ({
 
 <style scoped>
 .orbits { display: block; overflow: visible; color: var(--sky-stars); pointer-events: none; }
-@media (prefers-reduced-motion: no-preference) {
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .signal { animation: orbit-signal 24s linear infinite; }
   .beam { animation: orbit-light 5s ease-in-out infinite alternate; }
 }
