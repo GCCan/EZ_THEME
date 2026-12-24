@@ -81,7 +81,8 @@
             pointer-events: none;
             z-index: 5;
         }
-        body:is(.dark-theme, :has(.access-page), :has(.landing-page)) .app-version { color: #8999b3; }
+        html.landing-viewport .app-version { display: none; }
+        body:is(.dark-theme, :has(.access-page)) .app-version { color: #8999b3; }
     </style>
 </head>
 <body>

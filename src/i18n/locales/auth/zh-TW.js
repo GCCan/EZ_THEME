@@ -155,7 +155,7 @@ export default {
     plansRefreshFailed: "套餐更新失敗，目前顯示最近儲存的資訊，請於購買時確認最新價格。",
     viewPlans: '查看套餐',
     recommended: '推薦方案',
-    mainText: SITE_CONFIG.landingText['zh-TW'] || '探索全球網絡無限可能',
+    mainText: SITE_CONFIG.landingText['zh-TW'] || '世界相連之道',
     scrollText: '向下滑動以登錄',
     exploreButton: '開始探索',
     introTitle: '為什麼選擇我們',

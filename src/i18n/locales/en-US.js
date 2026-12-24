@@ -175,7 +175,7 @@ export default {
         plansRefreshFailed: "Could not refresh plans. Showing saved information; confirm the latest price before purchasing.",
     viewPlans: 'View plans',
     recommended: 'Recommended',
-        mainText: SITE_CONFIG.landingText['en-US'] || 'Explore the infinite possibilities of the global network',
+        mainText: SITE_CONFIG.landingText['en-US'] || 'The Way the Earth Connects',
         scrollText: 'Scroll down to login',
         exploreButton: 'Start Exploring',
         introTitle: 'Why Choose Us',
