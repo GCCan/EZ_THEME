@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { version } from './package.json';
 import path from 'node:path';
 import fs from 'node:fs';
 import JavaScriptObfuscator from 'javascript-obfuscator';
@@ -18,6 +19,7 @@ const generateRandomFileName = (length = 8) => {
 const createRuntimeConfigPlugin = ({ enableConfigJS, enableObfuscation, extraScriptFileName }) => ({
   name: 'ez-runtime-config',
   transformIndexHtml(html) {
+    html = html.replace('__APP_VERSION__', version);
     if (!enableConfigJS) {
       return html.replace('<!--EZ_CONFIG_SCRIPT-->', '');
     }

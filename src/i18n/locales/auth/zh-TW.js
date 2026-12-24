@@ -28,9 +28,9 @@ export default {
 
   auth: {
     loginTitle: '登錄賬戶',
-    loginSubtitle: '請輸入您的憑證以繼續',
+    loginSubtitle: '使用電子郵件和密碼登入',
     registerTitle: '創建賬戶',
-    registerSubtitle: '填寫以下資訊註冊新賬戶',
+    registerSubtitle: '填寫電子郵件並設定密碼',
     forgotPasswordTitle: '忘記密碼',
     forgotPasswordSubtitle: '我們將向您的電子郵箱發送驗證碼',
     resetPasswordTitle: '重置密碼',

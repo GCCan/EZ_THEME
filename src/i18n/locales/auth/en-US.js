@@ -28,9 +28,9 @@ export default {
 
   auth: {
     loginTitle: 'Sign In',
-    loginSubtitle: 'Enter your credentials to continue',
+    loginSubtitle: 'Sign in with your email and password',
     registerTitle: 'Create Account',
-    registerSubtitle: 'Fill in the information below to register a new account',
+    registerSubtitle: 'Enter your email and choose a password',
     forgotPasswordTitle: 'Forgot Password',
     forgotPasswordSubtitle: 'We will send a verification code to your email',
     resetPasswordTitle: 'Reset Password',

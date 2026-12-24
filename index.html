@@ -73,19 +73,20 @@
     <style>
         .app-version {
             position: fixed;
-            left: 6px;
-            bottom: 4px;
-            font-size: 9px;
+            left: max(10px, env(safe-area-inset-left));
+            bottom: calc(5px + env(safe-area-inset-bottom));
+            font-size: 10px;
             color: rgba(0, 0, 0, 0.35);
             user-select: none;
             pointer-events: none;
             z-index: 5;
         }
+        body:is(.dark-theme, :has(.access-page), :has(.landing-page)) .app-version { color: #8999b3; }
     </style>
 </head>
 <body>
 <div id="app"></div>
-<div class="app-version">v5.0</div>
+<div class="app-version">__APP_VERSION__</div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

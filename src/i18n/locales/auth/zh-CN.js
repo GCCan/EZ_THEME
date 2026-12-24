@@ -28,9 +28,9 @@ export default {
 
   auth: {
     loginTitle: '登录账户',
-    loginSubtitle: '请输入您的凭据继续',
+    loginSubtitle: '使用邮箱和密码登录',
     registerTitle: '创建账户',
-    registerSubtitle: '填写以下信息注册新账户',
+    registerSubtitle: '填写邮箱并设置密码',
     forgotPasswordTitle: '忘记密码',
     forgotPasswordSubtitle: '我们将向您的邮箱发送验证码',
     resetPasswordTitle: '重置密码',

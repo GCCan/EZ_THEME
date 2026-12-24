@@ -29,19 +29,34 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     overflow: hidden;
     pointer-events: none;
     background: radial-gradient(ellipse at 85% 15%, #15284d80, transparent 56%);
-    .orbits {
+    .access-stars { position: absolute; inset: 0; fill: var(--sky-stars); opacity: .75; }
+    .access-earth {
       position: absolute;
-      width: max(118vw, 1160px);
-      top: 44%;
-      left: 45%;
+      width: max(106vw, 940px);
+      aspect-ratio: 1;
+      top: 32%;
+      left: 49%;
       transform: translate(-50%, -6%);
-      opacity: .78;
+      opacity: .9;
+    }
+    .orbits, .access-routes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .access-routes { opacity: .72; }
+    .route-light { display: none; }
+    @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+      .route-light {
+        display: block;
+        stroke: #c1f7ff;
+        stroke-width: .8;
+        stroke-linecap: round;
+        stroke-dasharray: 3 97;
+        animation: access-travel 13s linear infinite;
+      }
     }
     &::after {
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(transparent 45%, #080e2188 86%, #080e21);
+      background: linear-gradient(transparent 50%, #080e214d 84%, #080e21);
     }
   }
   .access-bar {
@@ -80,17 +95,27 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     width: min(100%, 448px);
     min-width: 0;
     margin-block: auto;
-    border: 1px solid var(--line);
+    border: 1px solid #bfd2ff24;
+    border-top-color: #def5ff47;
+    border-inline-start-color: #c1deff33;
     border-radius: 26px;
     padding: 34px 36px 28px;
-    background: linear-gradient(145deg, #192945f5, #0d182eed 50%, #0a1429f7);
-    box-shadow: inset 0 1px 0 #d5ebff21, 0 24px 80px #02071566;
+    background:
+      radial-gradient(ellipse at 0 0, #8acfff14, transparent 52%),
+      linear-gradient(145deg, #13233cec, #0d182ee6 50%, #0a1429f2);
+    box-shadow: inset 0 1px 0 #e4f8ff12, 0 20px 65px #02071552;
+  }
+  @media (min-width: 901px) and (hover: hover) {
+    .access-card {
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+    }
   }
   .auth-header {
     text-align: start;
     margin-bottom: 24px;
-    .auth-title { font-size: 30px; line-height: 1.24; letter-spacing: -.035em; margin-bottom: 8px; }
-    .auth-subtitle { font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+    .auth-title { font-size: 30px; font-weight: 600; line-height: 1.25; letter-spacing: -.025em; margin-bottom: 7px; }
+    .auth-subtitle { font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; text-wrap: pretty; }
   }
   .auth-form { margin-bottom: 0; }
   .form-group { margin-bottom: 17px; }
@@ -115,6 +140,7 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     &:focus-within { color: var(--accent); }
   }
   .input-icon {
+    transition: color .18s;
     position: absolute;
     inset-inline-start: 15px;
     width: 19px;
@@ -122,7 +148,7 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     pointer-events: none;
   }
   .form-control, .email-suffix {
-    background: #060f23b3;
+    background: #06112699;
     color: var(--ink);
     border: 1px solid #b4d2ff40;
     border-radius: 13px;
@@ -130,9 +156,13 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     min-height: 48px;
     padding: 10px 14px;
     box-shadow: none;
-    transition: border-color .18s, box-shadow .18s;
+    transition: border-color .18s, box-shadow .18s, background-color .18s;
     &::placeholder { color: #9aacca; font-size: 14px; opacity: 1; }
-    &:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #74d9ff1c; }
+    &:focus {
+      background-color: #09172c;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px #74d9ff1c, 0 2px 20px #52b5ff14;
+    }
     &:disabled { cursor: not-allowed; opacity: .74; }
   }
   .form-control {
@@ -206,9 +236,9 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     svg { width: 19px; height: 19px; margin: 0; top: auto; flex: none; }
   }
   .btn-primary, .send-code-btn {
-    transition: background-color .18s, box-shadow .18s;
+    transition: background-color .18s, box-shadow .18s, transform .16s ease-out;
     &:disabled { cursor: not-allowed; }
-    &:enabled:active { transform: scale(.985); }
+    &:enabled:active { transform: scale(.985); transition-duration: .08s; }
   }
   .btn-primary {
     min-height: 50px;
@@ -217,7 +247,10 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     color: #0a1b36;
     font-size: 16px;
     border: 0;
-    &:enabled:hover { box-shadow: 0 4px 25px #79d4ff42; }
+    .icon-right { transition: translate .2s ease; }
+    @media (hover: hover) {
+      &:enabled:hover:not(:active) .icon-right { translate: 3px 0; }
+    }
     &:disabled { background: #2a405d; color: #c4d2e9; opacity: 1; transform: none; }
   }
   .send-code-btn {
@@ -302,21 +335,30 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     .close-btn { color: var(--ink); font-size: 24px; width: 40px; height: 40px; }
   }
 }
+@keyframes access-travel { to { stroke-dashoffset: -100; } }
 @keyframes access-spin { to { transform: rotate(360deg); } }
 @media (max-width: 576px) {
   .access-page {
     padding-block: calc(80px + env(safe-area-inset-top)) calc(28px + env(safe-area-inset-bottom));
     .access-bar { top: calc(16px + env(safe-area-inset-top)); }
     .access-bar a { font-size: 15px; gap: 8px; }
-    .access-card { padding: 25px 20px 22px; border-radius: 22px; }
+    .access-bar img { width: 26px; height: 26px; }
+    .access-card { padding: 24px 20px 20px; border-radius: 22px; }
     .auth-header { margin-bottom: 18px; }
     .auth-header .auth-title { font-size: 26px; }
-    .auth-header .auth-subtitle { font-size: 14px; }
-    .access-sky .orbits { width: 185vw; left: 57%; top: 18%; }
+    .access-sky .access-earth { width: 160vw; left: 55%; top: 16%; }
+    .access-sky .access-routes { display: none; }
     .input-with-button .icon-left, .email-prefix .input-icon, .verification-input .input-icon { display: none; }
     .email-prefix .form-control, .verification-input .form-control { padding-inline: 10px; }
     .verification-input::before { padding-inline: 13px; }
     .send-code-btn { padding-inline: 9px; }
     .form-group { margin-bottom: 14px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .access-page .access-card :is(button, input, select, svg) {
+    transition: none;
+    transform: none;
+    translate: none;
   }
 }

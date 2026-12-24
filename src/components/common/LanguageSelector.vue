@@ -1,10 +1,10 @@
 ﻿<template>
 
-  <div class="language-selector">
+  <div class="language-selector" :class="{ 'space-language': globe }" @keydown.esc="closeDropdown">
 
     <!-- 预加载所有国旗图标 -->
 
-    <div class="preload-flags" v-once>
+    <div class="preload-flags" aria-hidden="true" v-once>
 
       <img :src="vnFlag" alt="Tiếng Việt" class="preload-flag">
 
@@ -28,7 +28,11 @@
 
     <button
 
+      ref="trigger"
+      type="button"
       class="language-btn"
+      :aria-expanded="isOpen"
+      :aria-label="$t('common.language') + ' · ' + currentName"
 
       @click="toggleDropdown"
 
@@ -36,7 +40,8 @@
 
     >
 
-      <span class="flag-icon">
+      <IconWorld v-if="globe" :size="21" :stroke="1.6" aria-hidden="true" />
+      <span v-else class="flag-icon">
 
         <transition name="flag-fade" mode="out-in">
 
@@ -54,9 +59,11 @@
 
       <div class="language-dropdown" v-if="isOpen" ref="dropdown">
 
-        <div
-
+        <button
+          type="button"
           v-for="lang in languages"
+          :lang="lang.code"
+          :aria-pressed="currentLanguage === lang.code"
 
           :key="lang.code"
 
@@ -68,11 +75,11 @@
 
         >
 
-          <span class="flag-icon" v-html="lang.flag"></span>
+          <span class="flag-icon" aria-hidden="true" v-html="lang.flag"></span>
 
           <span class="lang-name">{{ lang.name }}</span>
 
-        </div>
+        </button>
 
       </div>
 
@@ -88,6 +95,7 @@
 
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 
+import { IconWorld } from '@tabler/icons-vue';
 import { useI18n } from 'vue-i18n';
 
 import { setLanguage } from '@/i18n';
@@ -114,6 +122,8 @@ import irFlag from '@/assets/i18N/IR.svg';
 export default {
 
   name: 'LanguageSelector',
+  components: { IconWorld },
+  props: { globe: Boolean },
 
   setup() {
 
@@ -122,6 +132,12 @@ export default {
     const isOpen = ref(false);
 
     const dropdown = ref(null);
+    const trigger = ref(null);
+    const closeDropdown = () => {
+      if (!isOpen.value) return;
+      isOpen.value = false;
+      trigger.value?.focus({ preventScroll: true });
+    };
 
 
 
@@ -215,6 +231,8 @@ export default {
 
 
 
+    const currentName = computed(() => languages.find(lang => lang.code === currentLanguage.value)?.name || currentLanguage.value);
+
     const getCurrentLanguageFlag = () => {
 
       const lang = languages.find(l => l.code === currentLanguage.value);
@@ -268,8 +286,7 @@ export default {
     const changeLanguage = (langCode) => {
 
       setLanguage(langCode);
-
-      isOpen.value = false;
+      closeDropdown();
 
 
 
@@ -283,7 +300,7 @@ export default {
 
     const handleClickOutside = (event) => {
 
-      const selector = document.querySelector('.language-selector');
+      const selector = trigger.value?.parentElement;
 
       if (selector && !selector.contains(event.target)) {
 
@@ -320,6 +337,9 @@ export default {
       currentLanguage,
 
       toggleDropdown,
+      trigger,
+      closeDropdown,
+      currentName,
 
       changeLanguage,
 
@@ -536,6 +556,9 @@ export default {
 
 
 .language-item {
+  width: 100%;
+  color: inherit;
+  &:focus-visible { outline-offset: -3px; }
 
   padding: 10px 12px;
 
@@ -693,7 +716,17 @@ export default {
 
 .space-language {
   .language-btn {
+    width: 42px;
+    height: 42px;
     background: var(--glass);
+    transition: border-color .18s, background-color .18s, scale .15s;
+    &:hover, &[aria-expanded="true"] {
+      transform: none;
+      color: var(--accent);
+      background-color: #8be8ff12;
+      border-color: #a0e7ff66;
+    }
+    &:active { scale: .95; }
     border: 1px solid var(--line);
     color: var(--ink);
     box-shadow: none;
@@ -717,7 +750,7 @@ export default {
     color: var(--ink);
     transition: background-color .15s ease;
   }
-  .language-item:hover { background: #21324f; }
+  .language-item:hover, .language-item:focus-visible { background: #21324f; outline-offset: -3px; }
   .language-item.active {
     background: #163b50;
     color: #a4f4ff;
@@ -726,6 +759,7 @@ export default {
   .language-item.active::after {
     content: '';
     margin-inline-start: auto;
+    flex: none;
     width: 6px;
     height: 11px;
     border: solid currentColor;

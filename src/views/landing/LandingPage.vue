@@ -12,7 +12,7 @@
           <button @click="goToSection(2)">{{ mapLabels.title }}</button>
           <button @click="goToSection(3)">{{ $t('landing.viewPlans') }}</button>
         </nav>
-        <LanguageSelector class="space-language" />
+        <LanguageSelector globe />
         <button class="enter-btn" @click="navigateToLogin">
           {{ $t('landing.enterPanel') }} <IconArrowRight :size="16" />
         </button>
@@ -435,8 +435,8 @@ html.landing-viewport {
   background: var(--glass);
   box-shadow: inset 0 1px #ffffff12;
   transition: border-color .2s, scale .18s, box-shadow .2s;
-  svg { flex: none; }
-  &:active:enabled { scale: .97; }
+  svg { flex: none; transition: translate .2s ease; }
+  &:active:enabled { scale: .98; }
 }
 .landing-page .enter-btn { min-height: 40px; padding: 8px 18px; font-size: 13px; gap: 10px; }
 .landing-page :is(.primary-btn, .plan-btn:enabled) {
@@ -597,7 +597,8 @@ html.landing-viewport {
 @media (hover: hover) {
   .feature-card:hover .feature-art { transform: scale(1.045); }
   .feature-card:hover, .landing-plan-card:hover, .landing-page :is(.enter-btn,.secondary-btn):hover { border-color: var(--accent); }
-  .landing-page :is(.primary-btn,.plan-btn):hover:enabled { scale: 1.018; box-shadow: 0 6px 32px #76ccff38; }
+  .landing-page :is(.primary-btn,.plan-btn):hover:enabled:not(:active) { box-shadow: 0 6px 24px #76ccff33; }
+  .landing-page :is(.primary-btn,.enter-btn):hover svg { translate: 3px 0; }
 }
 @media (max-width: 900px) {
   .landing-header { top: calc(15px + env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right)); }
@@ -610,21 +611,21 @@ html.landing-viewport {
   .hero-art {
     position: relative;
     width: 100vw;
-    height: min(102vw, 43svh);
+    height: min(116vw, 49svh);
     mask-image: none;
     // Fade into the solid background without masking the animated SVG.
     &::after {
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(to bottom, var(--landing-background), transparent 20%, transparent 63%, var(--landing-background));
+      background: linear-gradient(to bottom, var(--landing-background), transparent 13%, transparent 67%, var(--landing-background));
     }
   }
   .hero-earth {
     width: min(145vw, 85svh);
     left: 50%;
     translate: -50% 0;
-    top: 15%;
+    top: 8%;
   }
   .hero-content { margin-top: 4px; }
   .site-title { font-size: clamp(32px, 10vw, 64px); }
@@ -665,7 +666,7 @@ html.landing-viewport {
 @media (max-width: 360px) {
   .hero-actions { gap: 8px; }
   .landing-page :is(.primary-btn,.secondary-btn) { padding-inline: 11px; gap: 6px; }
-  .hero-art { height: min(94vw, 38svh); }
+  .hero-art { height: min(106vw, 41svh); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .is-loaded .hero-earth { animation: earth-approach 4s cubic-bezier(.16,.7,.23,1) both; }
