@@ -1,559 +1,232 @@
 ﻿<template>
-
-  <div class="auth-container">
-
-    <!-- 域名授权验证提示 -->
-
-
-
-
-
-    <!-- 背景装饰 -->
-
-    <div class="background-decoration">
-
-      <div class="floating-ball ball-1"></div>
-
-      <div class="floating-ball ball-2"></div>
-
-      <div class="floating-ball ball-3"></div>
-
-    </div>
-
-
-
-    <!-- 顶部工具栏：语言选择器和主题切换 -->
-
-    <div class="top-toolbar">
-
-      <ThemeToggle />
-
-      <LanguageSelector />
-
-    </div>
-
-
-
-    <div class="auth-card" v-if="configLoading">
-
+  <AuthShell>
+    <div class="access-card" v-if="configLoading">
       <div class="loading-container">
-
         <div class="loading-spinner"></div>
-
         <p class="">{{ $t('common.loading') }}</p>
-
       </div>
-
     </div>
-
-
-
-    <div class="auth-card" v-else>
-
+    <div class="access-card" v-else>
       <div class="auth-header">
-
-        <div class="auth-logo">
-
-          <img
-
-            :src="logoPath"
-
-            alt="Logo"
-
-            @error="handleLogoError"
-
-            @click="goTo('/')"
-
-          />
-
-        </div>
-
         <h1 class="auth-title">{{ $t('auth.registerTitle') }}</h1>
-
         <p class="auth-subtitle">{{ config.app_description || $t('auth.registerSubtitle') }}</p>
-
       </div>
-
-
-
       <form class="auth-form" @submit.prevent="handleRegister">
-
         <div class="form-group">
-
-          <label for="email" class="form-label">{{ $t('common.email') }} <span class="required">*</span></label>
-
-
-
+          <label :for="config.email_whitelist_suffix?.length ? 'emailPrefix' : 'email'" class="form-label">{{ $t('common.email') }} <span class="required">*</span></label>
           <!-- 有邮箱白名单的情况 -->
-
           <div class="input-with-suffix" v-if="config.email_whitelist_suffix && config.email_whitelist_suffix.length > 0">
-
             <div class="input-with-icon email-prefix">
-
               <IconMail class="input-icon" />
-
               <input
-
                 type="text"
-
-                id="emailPrefix"
-
+                id="emailPrefix" autocapitalize="none" spellcheck="false"
                 class="form-control"
-
                 v-model="emailPrefix"
-
                 :placeholder="$t('auth.emailPrefixPlaceholder')"
-
                 @input="handleEmailPrefixChange"
-
                 :disabled="codeSent"
-
                 required
-
               />
-
             </div>
-
             <div class="email-suffix-separator">@</div>
-
-            <div class="email-suffix" @click="toggleSuffixDropdown" :class="{ disabled: codeSent }">
-
-              <div class="suffix-text">{{ selectedSuffix }}</div>
-
-              <IconChevronDown class="suffix-icon" :class="{ 'rotate-180': showSuffixDropdown }" />
-
-
-
-              <div class="suffix-dropdown" v-if="showSuffixDropdown">
-
-                <div
-
-                  v-for="suffix in config.email_whitelist_suffix"
-
-                  :key="suffix"
-
-                  class="suffix-option"
-
-                  :class="{ active: suffix === selectedSuffix }"
-
-                  @click.stop="selectSuffix(suffix)"
-
-                >
-
-                  {{ suffix }}
-
-                </div>
-
-              </div>
-
-            </div>
-
+            <select class="email-suffix" :value="selectedSuffix" :disabled="codeSent"
+              :aria-label="$t('common.email') + ' @'" @change="selectSuffix($event.target.value)">
+              <option v-for="suffix in config.email_whitelist_suffix" :key="suffix" :value="suffix">
+                {{ suffix }}
+              </option>
+            </select>
           </div>
-
-
-
           <!-- 无邮箱白名单的情况 -->
-
           <div class="input-with-icon" v-else>
-
             <IconMail class="input-icon" />
-
             <input
-
-              type="email"
-
-              id="email"
-
+              type="email" autocapitalize="none" spellcheck="false"
+              id="email" autocomplete="email"
               class="form-control"
-
               v-model="formData.email"
-
               :placeholder="$t('auth.emailPlaceholder')"
-
               :disabled="codeSent"
-
               required
-
             />
-
           </div>
-
           <span v-if="errors.email" class="error-message">{{ errors.email }}</span>
-
         </div>
-
-
-
         <!-- 验证码输入框 (仅当is_email_verify为1时显示) -->
-
         <div class="form-group" v-if="config.is_email_verify === 1">
-
           <label for="verificationCode" class="form-label">{{ $t('common.verificationCode') }} <span class="required">*</span></label>
-
           <div class="input-with-button">
-
             <div class="input-with-icon verification-input">
-
               <IconCode class="input-icon" />
-
               <input
-
                 type="text"
-
-                id="verificationCode"
-
+                id="verificationCode" autocomplete="one-time-code"
                 class="form-control"
-
                 v-model="formData.verificationCode"
-
                 :placeholder="$t('auth.codePlaceholder')"
-
                 required
-
               />
-
             </div>
-
             <button
-
               type="button"
-
               class="send-code-btn"
-
               @click="sendVerificationCode"
-
               :disabled="!isValidEmail(formData.email) || cooldown > 0 || loading"
-
             >
-
               <IconSend v-if="cooldown === 0" class="icon-left" />
-
               <span v-if="cooldown > 0" class="">{{ cooldown }}s</span>
-
               <span v-else class="">{{ $t('common.sendCode') }}</span>
-
             </button>
-
           </div>
-
           <span v-if="errors.verificationCode" class="error-message">{{ errors.verificationCode }}</span>
-
         </div>
-
-
-
         <div class="form-group">
-
           <label for="password" class="form-label">{{ $t('common.password') }} <span class="required">*</span></label>
-
           <div class="input-with-icon">
-
             <IconLock class="input-icon" />
-
             <input
-
               :type="showPassword ? 'text' : 'password'"
-
-              id="password"
-
+              id="password" autocomplete="new-password"
               class="form-control"
-
               v-model="formData.password"
-
               :placeholder="$t('auth.passwordPlaceholder')"
-
               required
-
             />
-
-            <div class="password-toggle" @click="showPassword = !showPassword">
-
+            <button type="button" class="password-toggle" :aria-pressed="showPassword"
+              :aria-label="$t('common.password')"
+              @click="showPassword = !showPassword">
               <IconEye v-if="!showPassword" />
-
               <IconEyeOff v-else />
-
-            </div>
-
+            </button>
           </div>
-
           <span v-if="errors.password" class="error-message">{{ errors.password }}</span>
-
         </div>
-
-
-
         <div class="form-group">
-
           <label for="confirmPassword" class="form-label">{{ $t('common.confirmPassword') }} <span class="required">*</span></label>
-
           <div class="input-with-icon">
-
             <IconLock class="input-icon" />
-
             <input
-
               :type="showConfirmPassword ? 'text' : 'password'"
-
-              id="confirmPassword"
-
+              id="confirmPassword" autocomplete="new-password"
               class="form-control"
-
               v-model="formData.confirmPassword"
-
               :placeholder="$t('auth.confirmPasswordPlaceholder')"
-
               required
-
             />
-
-            <div class="password-toggle" @click="showConfirmPassword = !showConfirmPassword">
-
+            <button type="button" class="password-toggle" :aria-pressed="showConfirmPassword"
+              :aria-label="$t('common.confirmPassword')"
+              @click="showConfirmPassword = !showConfirmPassword">
               <IconEye v-if="!showConfirmPassword" />
-
               <IconEyeOff v-else />
-
-            </div>
-
+            </button>
           </div>
-
           <span v-if="errors.confirmPassword" class="error-message">{{ errors.confirmPassword }}</span>
-
         </div>
-
-
-
         <!-- 邀请码输入框 (显示在所有情况下，但根据is_invite_force决定是否必填) -->
-
         <div class="form-group">
-
           <label for="inviteCode" class="form-label">
-
             {{ $t('auth.inviteCode') }}
-
             <span class="required" v-if="config.is_invite_force === 1">*</span>
-
             <span class="optional" v-else>{{ $t('common.optional') }}</span>
-
           </label>
-
           <div class="input-with-icon">
-
             <IconTicket class="input-icon" />
-
             <input
-
               type="text"
-
               id="inviteCode"
-
               class="form-control"
-
               v-model="formData.inviteCode"
-
               :placeholder="$t('auth.inviteCodePlaceholder')"
-
               :required="config.is_invite_force === 1"
-
               :disabled="inviteCodeFromUrl"
-
               :readonly="inviteCodeFromUrl"
-
             />
-
           </div>
-
           <span v-if="errors.inviteCode" class="error-message">{{ errors.inviteCode }}</span>
-
         </div>
-
-
-
         <!-- 验证码组件 -->
-
         <div class="form-group" v-if="config.is_recaptcha === 1">
-
           <label class="form-label">{{ $t('auth.captcha') }} <span class="required">*</span></label>
-
           <div class="captcha-container">
-
             <!-- Google reCAPTCHA -->
-
             <div v-if="captchaConfig.type === 'google'" class="google-captcha" @click.stop>
-
               <div id="form-recaptcha"></div>
-
             </div>
-
-
-
             <!-- Cloudflare Turnstile -->
-
             <div v-else-if="captchaConfig.type === 'cloudflare'" class="cloudflare-captcha" @click.stop>
-
               <div id="form-turnstile"></div>
-
             </div>
-
           </div>
-
         </div>
-
-
-
         <div class="form-group agreement-checkbox">
-
           <label class="checkbox-container">
-
             <input type="checkbox" v-model="formData.agreeTerms" />
-
-            <span class="checkmark"></span>
-
             <span class="checkbox-label">
-
               {{ $t('auth.agreeToTerms') }}
-
               <a :href="config.tos_url || '#'" target="_blank" class="">{{ $t('auth.termsOfService') }}</a>
-
               <span class="required">*</span>
-
             </span>
-
           </label>
-
           <span v-if="errors.agreeTerms" class="error-message">{{ errors.agreeTerms }}</span>
-
         </div>
-
-
-
         <div class="form-group">
-
           <button
-
             type="submit"
-
             class="btn btn-primary btn-block"
-
             :disabled="loading || !formData.agreeTerms"
-
           >
-
             <span v-if="loading" class="loading-wrapper">
-
               <span class="">{{ $t('common.loading') }}</span>
-
             </span>
-
             <span v-else class="">
-
               {{ $t('auth.createAccount') }}
-
               <IconArrowRight class="icon-right" />
-
             </span>
-
           </button>
-
         </div>
-
       </form>
-
-
-
       <div class="auth-footer">
-
         <div class="auth-divider">
-
           <span class="auth-divider-text">{{ $t('auth.alreadyHaveAccount') }}</span>
-
         </div>
-
-
-
         <router-link to="/login" class="btn btn-secondary btn-block">
-
           {{ $t('common.login') }}
-
         </router-link>
-
       </div>
-
     </div>
-
-
-
     <!-- 验证码弹窗 -->
-
     <div class="captcha-modal" v-if="showCaptchaModal" :class="{ 'closing': isClosingModal }">
-
       <div class="captcha-modal-overlay" @click="closeCaptchaModal"></div>
-
       <div class="captcha-modal-content" :class="{ 'closing': isClosingModal }">
-
         <div class="captcha-modal-header">
-
           <h3>{{ $t('auth.captcha') }}</h3>
-
           <button class="close-btn" @click="closeCaptchaModal">
-
             <span>&times;</span>
-
           </button>
-
         </div>
-
         <div class="captcha-modal-body">
-
           <p>{{ $t('auth.captchaRequired') }}</p>
-
-
-
           <!-- Google reCAPTCHA -->
-
           <div v-if="captchaConfig.type === 'google'" class="google-captcha">
-
             <div id="modal-recaptcha"></div>
-
           </div>
-
-
-
           <!-- Cloudflare Turnstile -->
-
           <div v-else-if="captchaConfig.type === 'cloudflare'" class="cloudflare-captcha">
-
             <div id="modal-turnstile"></div>
-
           </div>
-
         </div>
-
       </div>
-
     </div>
-
-
-
     <!-- 自定义弹窗 -->
-
     <AuthPopup
-
       :show-popup="showAuthPopup"
-
       :title="authPopupConfig.title"
-
       :content="authPopupConfig.content"
-
       :cooldown-hours="authPopupConfig.cooldownHours"
-
       :close-wait-seconds="authPopupConfig.closeWaitSeconds"
-
       @close="handleAuthPopupClose"
-
     />
-
-  </div>
-
+  </AuthShell>
 </template>
 
 
@@ -568,9 +241,7 @@ import { useI18n } from 'vue-i18n';
 
 import { useToast } from '@/composables/useToast';
 
-import ThemeToggle from '@/components/common/ThemeToggle.vue';
-
-import LanguageSelector from '@/components/common/LanguageSelector.vue';
+import AuthShell from './AuthShell.vue';
 
 import { isValidEmail } from '@/utils/validators';
 
@@ -590,8 +261,6 @@ import IconEye from '@/components/icons/IconEye.vue';
 
 import IconEyeOff from '@/components/icons/IconEyeOff.vue';
 
-import IconChevronDown from '@/components/icons/IconChevronDown.vue';
-
 import { register, checkLoginStatus, getWebsiteConfig, sendEmailVerify } from '@/api/auth';
 
 
@@ -604,7 +273,6 @@ import AuthPopup from '@/components/auth/AuthPopup.vue';
 
 import { shouldShowAuthPopup } from '@/utils/authPopupState';
 
-import { useNavigator } from '@/composables/useNavigator'
 import { buildRegisterPayload } from '../composables/registerValidation';
 import { applyCaptchaToken } from '@/utils/captcha';
 
@@ -642,9 +310,7 @@ export default {
 
   components: {
 
-    ThemeToggle,
-
-    LanguageSelector,
+    AuthShell,
 
     IconMail,
 
@@ -662,8 +328,6 @@ export default {
 
     IconEyeOff,
 
-    IconChevronDown,
-
     DomainAuthAlert,
 
     AuthPopup
@@ -677,8 +341,6 @@ export default {
     const router = useRouter();
 
     const { showToast } = useToast();
-
-    const { goTo } = useNavigator()
 
     const loading = ref(false);
 
@@ -721,17 +383,6 @@ export default {
       showAuthPopup.value = false;
 
     };
-
-
-
-    const logoPath = ref('./images/logo.png');
-
-    const handleLogoError = () => {
-
-      logoPath.value = '/images/logo.png';
-
-    };
-
 
 
 
@@ -816,8 +467,6 @@ export default {
     const emailPrefix = ref('');
 
     const selectedSuffix = ref('');
-
-    const showSuffixDropdown = ref(false);
 
 
 
@@ -925,35 +574,9 @@ export default {
 
 
 
-    const handleClickOutside = (event) => {
-
-      const suffixDropdown = document.querySelector('.email-suffix');
-
-      if (suffixDropdown && !suffixDropdown.contains(event.target)) {
-
-        showSuffixDropdown.value = false;
-
-      }
-
-    };
-
-
-
-    const toggleSuffixDropdown = (event) => {
-
-      event.stopPropagation();
-
-      showSuffixDropdown.value = !showSuffixDropdown.value;
-
-    };
-
-
-
     const selectSuffix = (suffix) => {
 
       selectedSuffix.value = suffix;
-
-      showSuffixDropdown.value = false;
 
       updateEmail();
 
@@ -1013,7 +636,7 @@ export default {
 
                 'callback': 'onCaptchaModalVerified',
 
-                'theme': document.body.classList.contains('dark-theme') ? 'dark' : 'light'
+                'theme': 'dark'
 
               });
 
@@ -1060,7 +683,7 @@ export default {
 
                   },
 
-                  'theme': document.body.classList.contains('dark-theme') ? 'dark' : 'light',
+                  'theme': 'dark',
 
                   'retry': 'auto',
                   'retry-interval': 5000,
@@ -1511,8 +1134,6 @@ export default {
 
         fetchWebsiteConfig();
 
-        document.addEventListener('click', handleClickOutside);
-
         return;
 
       }
@@ -1524,8 +1145,6 @@ export default {
         if (window._isLoggingOut === true) {
 
           fetchWebsiteConfig();
-
-          document.addEventListener('click', handleClickOutside);
 
           return;
 
@@ -1603,8 +1222,6 @@ export default {
 
 
 
-      document.addEventListener('click', handleClickOutside);
-
 
 
       window.addEventListener('focus', () => {
@@ -1662,7 +1279,7 @@ export default {
 
                   },
 
-                  'theme': document.body.classList.contains('dark-theme') ? 'dark' : 'light',
+                  'theme': 'dark',
 
                   'retry': 'auto',
                   'retry-interval': 5000,
@@ -1717,8 +1334,6 @@ export default {
 
 
     onBeforeUnmount(() => {
-
-      document.removeEventListener('click', handleClickOutside);
 
 
 
@@ -1851,7 +1466,7 @@ export default {
 
                 },
 
-                'theme': document.body.classList.contains('dark-theme') ? 'dark' : 'light'
+                'theme': 'dark'
 
               });
 
@@ -1901,7 +1516,7 @@ export default {
 
                 },
 
-                'theme': document.body.classList.contains('dark-theme') ? 'dark' : 'light',
+                'theme': 'dark',
 
                 'retry': 'auto',
                 'retry-interval': 5000,
@@ -1970,7 +1585,7 @@ export default {
 
                   'callback': 'onCaptchaVerified',
 
-                  'theme': document.body.classList.contains('dark-theme') ? 'dark' : 'light',
+                  'theme': 'dark',
 
                   'refresh-expired': 'auto'
 
@@ -2131,10 +1746,6 @@ export default {
 
       selectedSuffix,
 
-      showSuffixDropdown,
-
-      toggleSuffixDropdown,
-
       selectSuffix,
 
       handleEmailPrefixChange,
@@ -2142,10 +1753,6 @@ export default {
       inviteCodeFromUrl,
 
 
-
-      logoPath,
-
-      handleLogoError,
 
       captchaConfig,
 
@@ -2167,9 +1774,7 @@ export default {
 
       authPopupConfig,
 
-      handleAuthPopupClose,
-
-      goTo
+      handleAuthPopupClose
 
     };
 
@@ -2178,1721 +1783,3 @@ export default {
 };
 
 </script>
-
-
-
-<style lang="scss" scoped>
-
-.top-toolbar {
-
-  position: fixed;
-
-  top: 20px;
-
-  right: 20px;
-
-  display: flex;
-
-  gap: 10px;
-
-  z-index: 10;
-
-}
-
-
-
-.loading-container {
-
-  display: flex;
-
-  flex-direction: column;
-
-  align-items: center;
-
-  justify-content: center;
-
-  min-height: 300px;
-
-
-
-  .loading-spinner {
-
-    width: 30px;
-
-    height: 30px;
-
-    border: 3px solid rgba(var(--theme-color-rgb), 0.2);
-
-    border-radius: 50%;
-
-    border-top-color: var(--theme-color);
-
-    animation: spin 1s linear infinite;
-
-    margin-bottom: 1rem;
-
-  }
-
-}
-
-
-
-@keyframes spin {
-
-  from { transform: rotate(0deg); }
-
-  to { transform: rotate(360deg); }
-
-}
-
-
-
-.required {
-
-  color: var(--error-color, #ff4d4f);
-
-  margin-left: 4px;
-
-  font-size: 16px;
-
-  vertical-align: middle;
-
-}
-
-
-
-.optional {
-
-  color: var(--text-muted, #999);
-
-  margin-left: 4px;
-
-  font-size: 12px;
-
-  font-weight: normal;
-
-  vertical-align: baseline;
-
-}
-
-
-
-.input-with-suffix {
-
-  display: flex;
-
-  align-items: stretch;
-
-  width: 100%;
-
-  border-radius: 8px;
-
-  background-color: var(--input-bg-color, #f9f9f9);
-
-  border: 1px solid var(--input-border-color, transparent);
-
-  transition: all 0.3s ease;
-
-  position: relative;
-
-
-
-  &:hover {
-
-    background-color: var(--input-hover-bg-color, #f5f5f5);
-
-  }
-
-
-
-  &:focus-within {
-
-    border-color: var(--theme-color);
-
-    box-shadow: 0 0 0 2px rgba(var(--theme-color-rgb), 0.2);
-
-    background-color: var(--input-focus-bg-color, #fff);
-
-  }
-
-
-
-  .email-prefix {
-
-    flex: 1;
-
-    margin: 0;
-
-
-
-    .form-control {
-
-      border: none;
-
-      border-radius: 8px 0 0 8px;
-
-      height: 45px;
-
-      font-size: 14px;
-
-      letter-spacing: 0.2px;
-
-      background-color: transparent;
-
-
-
-      &:focus {
-
-        box-shadow: none;
-
-      }
-
-    }
-
-  }
-
-
-
-  .email-suffix-separator {
-
-    display: flex;
-
-    align-items: center;
-
-    justify-content: center;
-
-    padding: 0 4px;
-
-    color: var(--secondary-text-color);
-
-    font-size: 14px;
-
-    background-color: transparent;
-
-    opacity: 0.8;
-
-  }
-
-
-
-  .email-suffix {
-
-    position: relative;
-
-    display: flex;
-
-    align-items: center;
-
-    padding: 0 12px;
-
-    min-width: 130px;
-
-    cursor: pointer;
-
-    border-left: 1px solid var(--input-border-color, rgba(0, 0, 0, 0.08));
-
-    background-color: transparent;
-
-    transition: all 0.3s ease;
-
-    border-radius: 0 8px 8px 0;
-
-
-
-    &.disabled {
-
-      opacity: 0.7;
-
-      cursor: not-allowed;
-
-    }
-
-
-
-    &:hover:not(.disabled) {
-
-      background-color: var(--input-hover-bg-color, #f5f5f5);
-
-    }
-
-
-
-    .suffix-text {
-
-      flex: 1;
-
-      white-space: nowrap;
-
-      overflow: hidden;
-
-      text-overflow: ellipsis;
-
-      color: var(--primary-text-color);
-
-      font-size: 14px;
-
-      padding: 0 4px;
-
-      font-weight: 500;
-
-    }
-
-
-
-    .suffix-icon {
-
-      width: 16px;
-
-      height: 16px;
-
-      margin-left: 8px;
-
-      transition: transform 0.3s ease;
-
-      color: var(--secondary-text-color);
-
-      opacity: 0.8;
-
-
-
-      &.rotate-180 {
-
-        transform: rotate(180deg);
-
-      }
-
-    }
-
-
-
-    .suffix-dropdown {
-
-      position: absolute;
-
-      top: calc(100% + 8px);
-
-      left: -1px;
-
-      right: -1px;
-
-      background-color: var(--card-background);
-
-      border-radius: 8px;
-
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-
-      z-index: 100;
-
-      max-height: 240px;
-
-      overflow-y: auto;
-
-      animation: dropdownFadeIn 0.2s ease;
-
-      border: 1px solid var(--input-border-color, rgba(0, 0, 0, 0.08));
-
-      min-width: 160px;
-
-
-
-      &::-webkit-scrollbar {
-
-        width: 6px;
-
-        height: 6px;
-
-      }
-
-
-
-      &::-webkit-scrollbar-track {
-
-        background: transparent;
-
-        border-radius: 3px;
-
-      }
-
-
-
-      &::-webkit-scrollbar-thumb {
-
-        background-color: var(--scrollbar-thumb-color, rgba(0, 0, 0, 0.2));
-
-        border-radius: 3px;
-
-
-
-        &:hover {
-
-          background-color: var(--scrollbar-thumb-hover-color, rgba(0, 0, 0, 0.3));
-
-        }
-
-      }
-
-
-
-      .suffix-option {
-
-        padding: 10px 16px;
-
-        cursor: pointer;
-
-        transition: all 0.2s;
-
-        color: var(--primary-text-color);
-
-        font-size: 14px;
-
-        display: flex;
-
-        align-items: center;
-
-
-
-        &:hover, &.active {
-
-          background-color: rgba(var(--theme-color-rgb), 0.1);
-
-          color: var(--theme-color);
-
-        }
-
-
-
-        &:first-child {
-
-          border-top-left-radius: 8px;
-
-          border-top-right-radius: 8px;
-
-        }
-
-
-
-        &:last-child {
-
-          border-bottom-left-radius: 8px;
-
-          border-bottom-right-radius: 8px;
-
-        }
-
-      }
-
-    }
-
-  }
-
-}
-
-
-
-@keyframes dropdownFadeIn {
-
-  from {
-
-    opacity: 0;
-
-    transform: translateY(-10px);
-
-  }
-
-  to {
-
-    opacity: 1;
-
-    transform: translateY(0);
-
-  }
-
-}
-
-
-
-.input-with-icon {
-
-  position: relative;
-
-  width: 100%;
-
-
-
-  .input-icon {
-
-    position: absolute;
-
-    left: 12px;
-
-    top: 50%;
-
-    transform: translateY(-50%);
-
-    color: var(--secondary-text-color);
-
-    width: 20px;
-
-    height: 20px;
-
-  }
-
-
-
-  .password-toggle {
-
-    position: absolute;
-
-    right: 12px;
-
-    top: 50%;
-
-    transform: translateY(-50%);
-
-    color: var(--secondary-text-color);
-
-    cursor: pointer;
-
-    padding: 4px;
-
-    display: flex;
-
-    align-items: center;
-
-    justify-content: center;
-
-    transition: color 0.2s ease;
-
-
-
-    &:hover {
-
-      color: var(--theme-color);
-
-    }
-
-  }
-
-
-
-  .form-control {
-
-    padding-left: 40px;
-
-    height: 45px;
-
-    border-radius: 8px;
-
-    border: 1px solid var(--input-border-color, transparent);
-
-    background-color: var(--input-bg-color, #f9f9f9);
-
-    transition: all 0.3s ease;
-
-    color: var(--primary-text-color);
-
-
-
-    &[type="password"],
-
-    &[type="text"] {
-
-      padding-right: 40px;
-
-    }
-
-
-
-    &:focus {
-
-      outline: none;
-
-      border-color: var(--theme-color);
-
-      box-shadow: 0 0 0 2px rgba(var(--theme-color-rgb), 0.2);
-
-      background-color: var(--input-focus-bg-color, #fff);
-
-    }
-
-
-
-    &::placeholder {
-
-      color: var(--placeholder-color, #aaa);
-
-    }
-
-  }
-
-}
-
-
-
-.input-with-button {
-
-  display: flex;
-
-  align-items: stretch;
-
-  height: 45px;
-
-  width: 100%;
-
-
-
-  .verification-input {
-
-    flex: 1;
-
-
-
-    .form-control {
-
-      border-top-right-radius: 0;
-
-      border-bottom-right-radius: 0;
-
-      height: 100%;
-
-    }
-
-  }
-
-
-
-  .send-code-btn {
-
-    border-top-left-radius: 0;
-
-    border-bottom-left-radius: 0;
-
-    border-top-right-radius: 8px;
-
-    border-bottom-right-radius: 8px;
-
-    padding: 0 15px;
-
-    min-width: 100px;
-
-    white-space: nowrap;
-
-    font-size: 0.875rem;
-
-    border: none;
-
-    background-color: var(--theme-color);
-
-    color: white;
-
-    margin: 0;
-
-    height: 100%;
-
-    display: flex;
-
-    align-items: center;
-
-    justify-content: center;
-
-    cursor: pointer;
-
-    transition: background-color 0.3s, opacity 0.3s, transform 0.3s;
-
-
-
-    &:hover:not(:disabled) {
-
-      background-color: var(--primary-color-hover);
-
-    }
-
-
-
-    &:disabled {
-
-      opacity: 0.6;
-
-      cursor: not-allowed;
-
-      transform: translateY(0);
-
-    }
-
-
-
-    &:not(:disabled) {
-
-      transform: translateY(0);
-
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-
-
-
-      &:hover {
-
-        transform: translateY(-2px);
-
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
-
-      }
-
-    }
-
-
-
-    .icon-left {
-
-      margin-right: 5px;
-
-    }
-
-  }
-
-}
-
-
-
-.btn {
-
-  height: 45px;
-
-  border-radius: 8px;
-
-  transition: all 0.3s;
-
-  display: flex;
-
-  align-items: center;
-
-  justify-content: center;
-
-
-
-  &.btn-primary {
-
-    background-color: var(--theme-color);
-
-    border: none;
-
-    color: white;
-
-    font-weight: 600;
-
-
-
-    &:hover:not(:disabled) {
-
-      background-color: var(--primary-color-hover);
-
-    }
-
-
-
-    &:disabled {
-
-      opacity: 0.6;
-
-      cursor: not-allowed;
-
-    }
-
-
-
-    .icon-right {
-
-      margin-left: 8px;
-
-    }
-
-  }
-
-
-
-  &.btn-secondary {
-
-    position: relative;
-
-    overflow: hidden;
-
-
-
-    &.btn-block {
-
-      transition: all 0.3s ease;
-
-
-
-      &:hover {
-
-        color: var(--theme-color) !important;
-
-        border-color: var(--theme-color) !important;
-
-        background-color: rgba(var(--theme-color-rgb), 0.05) !important;
-
-        -webkit-text-fill-color: var(--theme-color) !important;
-
-        background-image: none !important;
-
-      }
-
-    }
-
-  }
-
-}
-
-
-
-.agreement-checkbox {
-
-  margin-top: 1.5rem;
-
-
-
-  .checkbox-container {
-
-    display: flex;
-
-    align-items: flex-start;
-
-    position: relative;
-
-    padding-left: 30px;
-
-    cursor: pointer;
-
-    font-size: 0.9rem;
-
-    user-select: none;
-
-
-
-    input {
-
-      position: absolute;
-
-      opacity: 0;
-
-      cursor: pointer;
-
-      height: 0;
-
-      width: 0;
-
-
-
-      &:checked ~ .checkmark {
-
-        background-color: var(--theme-color);
-
-        border-color: var(--theme-color);
-
-
-
-        &:after {
-
-          display: block;
-
-        }
-
-      }
-
-    }
-
-
-
-    .checkmark {
-
-      position: absolute;
-
-      top: 0;
-
-      left: 0;
-
-      height: 20px;
-
-      width: 20px;
-
-      background-color: transparent;
-
-      border: 2px solid var(--border-color);
-
-      border-radius: 4px;
-
-      transition: all 0.2s ease;
-
-
-
-      &:after {
-
-        content: "";
-
-        position: absolute;
-
-        display: none;
-
-        left: 5px;
-
-        top: 0.5px;
-
-        width: 5px;
-
-        height: 10px;
-
-        border: solid white;
-
-        border-width: 0 2px 2px 0;
-
-        transform: rotate(45deg);
-
-      }
-
-    }
-
-
-
-    .checkbox-label {
-
-      color: var(--secondary-text-color);
-
-      font-size: 0.875rem;
-
-      line-height: 1.5;
-
-
-
-      a {
-
-        position: relative;
-
-        color: var(--theme-color);
-
-        text-decoration: none;
-
-        background: linear-gradient(90deg, var(--theme-color) 0%, var(--theme-hover-color, #4bc8a2) 100%);
-
-        background-size: 200% 100%;
-
-        -webkit-background-clip: text;
-
-        background-clip: text;
-
-        -webkit-text-fill-color: transparent;
-
-        transition: all 0.3s ease-in-out;
-
-
-
-        &:hover {
-
-          background-position: 100% 0;
-
-        }
-
-      }
-
-    }
-
-  }
-
-}
-
-
-
-.error-message {
-
-  display: block;
-
-  color: var(--error-color, #ff4d4f);
-
-  font-size: 0.8rem;
-
-  margin-top: 0.3rem;
-
-}
-
-
-
-
-
-@media (max-width: 576px) {
-
-  .auth-card {
-
-    padding: 1.5rem;
-
-  }
-
-
-
-  .auth-header {
-
-    margin-bottom: 1.5rem;
-
-
-
-    .auth-logo img {
-
-      height: 50px;
-
-    }
-
-
-
-    .auth-title {
-
-      font-size: 1.5rem;
-
-    }
-
-  }
-
-
-
-  .input-with-button {
-
-    flex-direction: row;
-
-    height: 45px;
-
-    gap: 0;
-
-
-
-    .verification-input .form-control {
-
-      border-top-right-radius: 0;
-
-      border-bottom-right-radius: 0;
-
-    }
-
-
-
-    .send-code-btn {
-
-      width: auto;
-
-      min-width: 100px;
-
-      border-top-left-radius: 0;
-
-      border-bottom-left-radius: 0;
-
-      border-top-right-radius: 8px;
-
-      border-bottom-right-radius: 8px;
-
-      height: 100%;
-
-    }
-
-  }
-
-}
-
-
-
-
-
-@media (min-width: 576px) and (max-width: 992px) {
-
-  .auth-container {
-
-    padding: 2rem;
-
-  }
-
-}
-
-
-
-
-
-.dark-theme {
-
-  .loading-container .loading-spinner {
-
-    color: var(--theme-color);
-
-  }
-
-
-
-  .input-with-suffix {
-
-    background-color: var(--input-bg-color, #333);
-
-    border-color: var(--input-border-color, #444);
-
-
-
-    &:hover {
-
-      background-color: var(--input-hover-bg-color, #383838);
-
-    }
-
-
-
-    &:focus-within {
-
-      border-color: var(--theme-color);
-
-      background-color: var(--input-focus-bg-color, #3a3a3a);
-
-    }
-
-
-
-    .email-suffix {
-
-      border-left-color: var(--input-border-color, #444);
-
-
-
-      &:hover:not(.disabled) {
-
-        background-color: var(--input-hover-bg-color, #383838);
-
-      }
-
-
-
-      .suffix-dropdown {
-
-        background-color: var(--card-background);
-
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-
-        border-color: var(--input-border-color, #444);
-
-
-
-        &:before {
-
-          background-color: var(--card-background);
-
-          border-color: var(--input-border-color, #444);
-
-        }
-
-
-
-        .suffix-option {
-
-          &:hover {
-
-            background-color: rgba(var(--theme-color-rgb), 0.15);
-
-          }
-
-        }
-
-      }
-
-    }
-
-  }
-
-
-
-  .input-with-icon {
-
-    .input-icon {
-
-      color: var(--secondary-text-color);
-
-    }
-
-
-
-    .form-control {
-
-      background-color: var(--input-bg-color, #333);
-
-      border-color: var(--input-border-color, #444);
-
-
-
-      &:focus {
-
-        background-color: var(--input-focus-bg-color, #3a3a3a);
-
-        border-color: var(--theme-color);
-
-      }
-
-
-
-      &::placeholder {
-
-        color: var(--placeholder-color, #777);
-
-      }
-
-    }
-
-  }
-
-
-
-  .input-with-button {
-
-    .send-code-btn {
-
-      background-color: var(--theme-color);
-
-
-
-      &:hover:not(:disabled) {
-
-        background-color: var(--primary-color-hover);
-
-      }
-
-    }
-
-  }
-
-
-
-  .checkbox-container {
-
-    .checkbox-label {
-
-      color: var(--secondary-text-color);
-
-    }
-
-
-
-    .checkmark {
-
-      background-color: transparent;
-
-      border-color: var(--border-color, #555);
-
-    }
-
-  }
-
-
-
-  .btn-primary {
-
-    background-color: var(--theme-color);
-
-
-
-    &:hover:not(:disabled) {
-
-      background-color: var(--primary-color-hover);
-
-    }
-
-  }
-
-}
-
-
-
-.auth-footer {
-
-  margin-top: 24px;
-
-
-
-  a.btn {
-
-    display: flex !important;
-
-    align-items: center !important;
-
-    justify-content: center !important;
-
-    text-decoration: none;
-
-    height: 45px !important;
-
-    line-height: normal !important;
-
-  }
-
-}
-
-
-
-.btn.btn-secondary.btn-block {
-
-  height: 45px !important;
-
-  display: flex !important;
-
-  align-items: center !important;
-
-  justify-content: center !important;
-
-  line-height: normal !important;
-
-  color: var(--text-color) !important;
-
-  border: 1px solid var(--border-color) !important;
-
-  background-color: transparent !important;
-
-  transition: all 0.3s ease !important;
-
-
-
-  &:hover {
-
-    border-color: var(--theme-color) !important;
-
-    background-color: rgba(var(--theme-color-rgb), 0.05) !important;
-
-    color: var(--theme-color) !important;
-
-    -webkit-text-fill-color: var(--theme-color) !important;
-
-    background-image: none !important;
-
-  }
-
-}
-
-
-
-.loading-wrapper {
-
-  display: flex;
-
-  align-items: center;
-
-  justify-content: center;
-
-  gap: 8px;
-
-  transition: all 0.3s ease;
-
-
-
-  svg {
-
-    display: none;
-
-  }
-
-
-
-  &::before {
-
-    content: "";
-
-    width: 16px;
-
-    height: 16px;
-
-    border: 2px solid rgba(255, 255, 255, 0.3);
-
-    border-radius: 50%;
-
-    border-top-color: white;
-
-    animation: spin 1s linear infinite;
-
-    margin-right: 8px;
-
-  }
-
-
-
-  span {
-
-    display: inline-block;
-
-    animation: pulse 1.5s infinite ease-in-out;
-
-  }
-
-}
-
-
-
-@keyframes pulse {
-
-  0%, 100% { opacity: 1; }
-
-  50% { opacity: 0.7; }
-
-}
-
-
-
-.auth-card {
-
-  opacity: 0;
-
-  animation: fadeIn 0.3s ease forwards;
-
-}
-
-
-
-@keyframes fadeIn {
-
-  from {
-
-    opacity: 0;
-
-  }
-
-  to {
-
-    opacity: 1;
-
-  }
-
-}
-
-
-
-@keyframes gradient-shift {
-
-  0% {
-
-    background-position: 0% 50%;
-
-  }
-
-  50% {
-
-    background-position: 100% 50%;
-
-  }
-
-  100% {
-
-    background-position: 0% 50%;
-
-  }
-
-}
-
-
-
-.auth-logo {
-
-  margin-bottom: 1.5rem;
-
-  text-align: center;
-
-
-
-  img {
-
-    width: 60px;
-
-    height: 60px;
-
-    min-width: 60px;
-
-    min-height: 60px;
-
-    border-radius: 12px;
-
-    object-fit: cover;
-
-    cursor: pointer;
-
-    user-select: none;
-
-  }
-
-}
-
-
-
-.captcha-container {
-
-  display: flex;
-
-  justify-content: center;
-
-  margin: 10px 0;
-
-
-
-  .google-captcha,
-
-  .cloudflare-captcha {
-
-    display: flex;
-
-    justify-content: center;
-
-    margin: 10px 0;
-
-    min-height: 78px;
-
-
-
-    #form-recaptcha,
-
-    #form-turnstile {
-
-      display: inline-block;
-
-      min-width: 302px;
-
-      min-height: 78px;
-
-    }
-
-  }
-
-}
-
-
-
-
-
-.captcha-modal {
-
-  position: fixed;
-
-  top: 0;
-
-  left: 0;
-
-  right: 0;
-
-  bottom: 0;
-
-  z-index: 1000;
-
-  display: flex;
-
-  align-items: center;
-
-  justify-content: center;
-
-  opacity: 1;
-
-  transition: opacity 0.3s ease;
-
-
-
-  &.closing {
-
-    opacity: 0;
-
-  }
-
-
-
-  .captcha-modal-overlay {
-
-    position: absolute;
-
-    top: 0;
-
-    left: 0;
-
-    right: 0;
-
-    bottom: 0;
-
-    background-color: rgba(0, 0, 0, 0.5);
-
-    backdrop-filter: blur(3px);
-
-  }
-
-
-
-  .captcha-modal-content {
-
-    position: relative;
-
-    width: 100%;
-
-    max-width: 420px;
-
-    background-color: var(--card-background);
-
-    border-radius: 12px;
-
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
-
-    z-index: 1001;
-
-    overflow: hidden;
-
-    animation: modalFadeIn 0.3s ease;
-
-    transform: translateY(0);
-
-    transition: transform 0.3s ease, opacity 0.3s ease;
-
-    opacity: 1;
-
-
-
-    &.closing {
-
-      transform: translateY(-20px);
-
-      opacity: 0;
-
-    }
-
-
-
-    .captcha-modal-header {
-
-      display: flex;
-
-      align-items: center;
-
-      justify-content: space-between;
-
-      padding: 16px 20px;
-
-      border-bottom: 1px solid var(--border-color);
-
-
-
-      h3 {
-
-        margin: 0;
-
-        font-size: 18px;
-
-        font-weight: 600;
-
-        color: var(--primary-text-color);
-
-      }
-
-
-
-      .close-btn {
-
-        background: none;
-
-        border: none;
-
-        cursor: pointer;
-
-        font-size: 24px;
-
-        line-height: 1;
-
-        color: var(--secondary-text-color);
-
-        padding: 0;
-
-        width: 24px;
-
-        height: 24px;
-
-        display: flex;
-
-        align-items: center;
-
-        justify-content: center;
-
-        transition: color 0.2s;
-
-
-
-        &:hover {
-
-          color: var(--primary-text-color);
-
-        }
-
-      }
-
-    }
-
-
-
-    .captcha-modal-body {
-
-      padding: 20px;
-
-
-
-      p {
-
-        margin-top: 0;
-
-        margin-bottom: 16px;
-
-        color: var(--secondary-text-color);
-
-      }
-
-
-
-      .google-captcha,
-
-      .cloudflare-captcha {
-
-        display: flex;
-
-        justify-content: center;
-
-        margin: 15px 0;
-
-        min-height: 78px;
-
-
-
-        #modal-recaptcha,
-
-        #modal-turnstile {
-
-          display: inline-block;
-
-          min-width: 302px;
-
-          min-height: 78px;
-
-        }
-
-      }
-
-    }
-
-  }
-
-}
-
-
-
-@keyframes modalFadeIn {
-
-  from {
-
-    opacity: 0;
-
-    transform: translateY(-20px);
-
-  }
-
-  to {
-
-    opacity: 1;
-
-    transform: translateY(0);
-
-  }
-
-}
-
-</style>
