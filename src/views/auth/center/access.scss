@@ -161,6 +161,22 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     align-items: center;
     gap: 9px;
   }
+  .input-with-button { flex-wrap: wrap; }
+  .verification-input {
+    display: grid;
+    flex: 10 0 auto;
+    max-width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    // Reserve the translated hint's width before flex decides whether to wrap.
+    &::before, .form-control { grid-area: 1 / 1; }
+    &::before {
+      content: attr(data-placeholder);
+      visibility: hidden;
+      white-space: nowrap;
+      font-size: 14px;
+      padding-inline: 46px 18px;
+    }
+  }
   .email-suffix {
     width: 45%;
     padding-inline: 8px;
@@ -205,8 +221,10 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     &:disabled { background: #2a405d; color: #c4d2e9; opacity: 1; transform: none; }
   }
   .send-code-btn {
+    position: relative;
+    flex: 1 0 auto;
     min-height: 48px;
-    max-width: 48%;
+    max-width: 100%;
     padding: 6px 12px;
     font-size: 14px;
     background: #173650;
@@ -214,6 +232,9 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     border-radius: 13px;
     color: var(--accent);
     overflow-wrap: anywhere;
+    // Keep the input and button in place during the countdown.
+    &.cooling > :not(.countdown) { visibility: hidden; }
+    .countdown { position: absolute; inset: 0; display: grid; place-items: center; }
     &:disabled { background: #18263e; border-color: var(--line); color: var(--muted); }
     &:enabled:hover { background: #214761; }
   }
@@ -294,6 +315,7 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     .access-sky .orbits { width: 185vw; left: 57%; top: 18%; }
     .input-with-button .icon-left, .email-prefix .input-icon, .verification-input .input-icon { display: none; }
     .email-prefix .form-control, .verification-input .form-control { padding-inline: 10px; }
+    .verification-input::before { padding-inline: 13px; }
     .send-code-btn { padding-inline: 9px; }
     .form-group { margin-bottom: 14px; }
   }

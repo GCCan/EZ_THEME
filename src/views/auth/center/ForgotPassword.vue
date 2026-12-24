@@ -23,24 +23,25 @@
         <div class="form-group">
           <label for="verificationCode">{{ $t('common.verificationCode') }} <span class="required">*</span></label>
           <div class="input-with-button">
-            <div class="input-with-icon verification-input">
+            <div class="input-with-icon verification-input" :data-placeholder="$t('auth.codePlaceholder')">
               <IconCode class="input-icon" />
               <input
                 type="text"
-                id="verificationCode" autocomplete="one-time-code"
+                id="verificationCode" size="1" autocomplete="one-time-code"
                 class="form-control"
                 v-model="formData.verificationCode"
                 :placeholder="$t('auth.codePlaceholder')"
               />
             </div>
             <button
-              class="send-code-btn"
+              class="send-code-btn" :class="{ cooling: cooldown > 0 }"
               @click="sendVerificationCode"
               :disabled="!isValidEmail(formData.email) || cooldown > 0 || loading"
               type="button"
             >
-              <IconSend v-if="cooldown === 0" class="icon-left" />
-              <span>{{ cooldown > 0 ? `${cooldown}s` : $t('common.sendCode') }}</span>
+              <IconSend class="icon-left" />
+              <span>{{ $t('common.sendCode') }}</span>
+              <span v-if="cooldown > 0" class="countdown">{{ cooldown }}s</span>
             </button>
           </div>
           <div v-if="errors.verificationCode" class="error-message">{{ errors.verificationCode }}</div>
