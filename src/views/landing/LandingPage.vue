@@ -368,6 +368,40 @@ html.landing-viewport {
     color: var(--ink);
     box-shadow: none;
   }
+  // The landing page stays dark even when the account theme is light.
+  :deep(.language-dropdown) {
+    min-width: 174px;
+    max-height: calc(100svh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    background: #101b32;
+    border-color: var(--line);
+    box-shadow: 0 12px 36px #02061766;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  :deep(.language-item) {
+    min-height: 44px;
+    font-size: 16px;
+    line-height: 1.4;
+    font-weight: 500;
+    color: var(--ink);
+    transition: background-color .15s ease;
+  }
+  :deep(.language-item:hover) { background: #21324f; }
+  :deep(.language-item.active) {
+    background: #163b50;
+    color: #a4f4ff;
+    font-weight: 600;
+  }
+  :deep(.language-item.active::after) {
+    content: '';
+    margin-inline-start: auto;
+    width: 6px;
+    height: 11px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
 }
 .fullpage-section {
   position: relative;
