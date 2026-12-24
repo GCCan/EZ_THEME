@@ -10,7 +10,7 @@ const planKeys = [
   ...periods.map(period => `shop.plan.periods.${period}`),
   'shop.loading', 'shop.no_plans_found', 'shop.plan.sold_out_btn',
   'payment.traffic', 'dashboard.deviceLimit', 'dashboard.unlimited',
-  'common.viewDetails', 'common.retry'
+  'common.viewDetails', 'common.retry', 'landing.plansRefreshFailed'
 ];
 
 describe('guest landing plan translations', () => {

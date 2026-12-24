@@ -152,6 +152,7 @@ export default {
     }
   },
   landing: {
+    plansRefreshFailed: "Не удалось обновить тарифы. Показаны сохранённые данные; уточните актуальную цену при покупке.",
     viewPlans: 'Смотреть тарифы',
     recommended: 'Рекомендуем',
     mainText: SITE_CONFIG.landingText['ru-RU'] || 'Исследуйте бесконечные возможности глобальной сети',

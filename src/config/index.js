@@ -72,6 +72,9 @@ export const config  = {
         // 是否显示标题中的网站Logo (true=显示, false=隐藏)
         showLogo: true,
 
+        // 访客地图默认使用 14 城节点清单，可用城市或地区代码覆盖，如 ['HKG', 'TYO']。
+        nodeRegions: [],
+
         // Landing页面多语言标语
         landingText: {
             'zh-CN': '探索全球网络无限可能',
