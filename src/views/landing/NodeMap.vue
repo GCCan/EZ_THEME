@@ -378,6 +378,41 @@ onUnmounted(() => {
   transform-origin: top left;
   will-change: transform;
 }
+// Keep the flight tied to native scrolling, even between WebGL frames.
+.scroll-flight {
+  --origin: 1;
+  --routes: 1;
+  --cities: 1;
+  animation: approach auto linear both, dock auto linear both;
+  animation-timeline: scroll(root block);
+  animation-range: var(--flight-start) var(--flight-end);
+}
+// Reveal one composited layer instead of painting each SVG dash on every tick.
+.scroll-flight .network-overlay,
+.scroll-flight .planet::before {
+  animation: reveal-network auto linear both;
+  animation-timeline: scroll(root block);
+  animation-range: var(--flight-start) var(--flight-end);
+}
+@keyframes reveal-network {
+  0%, 67% { opacity: 0; }
+  92%, 100% { opacity: 1; }
+}
+@keyframes approach {
+  0%, 2% {
+    transform: var(--flight-from);
+    animation-timing-function: cubic-bezier(.333333, 0, .666667, 1);
+  }
+  97%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes dock {
+  from { translate: 0 calc(-.95 * var(--flight-height)); }
+  90% {
+    translate: 0 calc(-.05 * var(--flight-height));
+    animation-timing-function: cubic-bezier(.333333, .666667, .666667, 1);
+  }
+  to { translate: 0 0; }
+}
 .planet {
   width: 100%;
   &::before {
@@ -506,7 +541,8 @@ onUnmounted(() => {
 }
 @media (prefers-reduced-motion: no-preference) {
   .origin { opacity: var(--origin, 0); }
-  .atlas .pin, .regions { opacity: var(--cities, 0); }
+  .atlas .pin { opacity: var(--cities, 0); }
+  .regions { opacity: var(--cities, var(--network-copy, 0)); }
   .arc {
     stroke-dasharray: 100;
     stroke-dashoffset: clamp(0, calc(100 - var(--routes, 0) * 135 + var(--order) * 35), 100);

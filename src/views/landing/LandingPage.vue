@@ -218,6 +218,8 @@ let scrollFrame;
 let scrollEnd;
 let frames;
 const mobile = matchMedia('(max-width: 900px), (pointer: coarse)');
+const nativeFlight = CSS.supports('animation-timeline: scroll(root block)') &&
+  CSS.supports('animation-range: 0px 100px') && CSS.supports('animation-duration: auto');
 const measureScene = () => {
   frames = null;
   requestScene();
@@ -249,44 +251,70 @@ const updateScene = now => {
   scrollFrame = null;
   const page = landingPageRef.value;
   if (!page) return;
-  const sections = page.querySelectorAll('.fullpage-section');
-  const hero = sections[0].getBoundingClientRect();
-  const middle = window.innerHeight / 2;
-  currentSection.value = sections[2].getBoundingClientRect().top <= middle ? 2 : hero.bottom <= middle ? 1 : 0;
-  const p = Math.min(1, Math.max(0, -hero.top / hero.height));
-  // Both frames move with the document. Their relative offsets only change on layout.
+  // Measure once per layout. Reading scrollY avoids forcing layout on every swipe.
+  const scroll = window.scrollY;
+  const reduced = reducedMotion.matches;
   if (!frames) {
+    const sections = page.querySelectorAll('.fullpage-section');
+    const hero = sections[0].getBoundingClientRect();
     const start = startFrame.value.getBoundingClientRect();
     const end = atlas.value?.frame()?.getBoundingClientRect();
-    if (!end?.width) return;
-    frames = { start, end, top: hero.top, flight: sections[1].querySelector('.flight') };
-  } else if (camera.progress === 1 && p === 1 && !reducedMotion.matches) {
-    return;
+    if (!end?.width || !hero.height) return;
+    const flight = sections[1].querySelector('.flight');
+    const top = scroll + hero.top;
+    const dx = start.left - end.left;
+    // Compensate 1:1 for the first 90%, then taper to zero speed over
+    // the last 10%. The integral is .95 of a viewport, not a full one.
+    const dy = start.top - end.top + .95 * hero.height;
+    const ratio = start.width / end.width;
+    const native = nativeFlight && mobile.matches && !reduced;
+    flight.classList.toggle('scroll-flight', native);
+    if (native) {
+      flight.style.removeProperty('transform');
+      flight.style.setProperty('--flight-start', top + 'px');
+      flight.style.setProperty('--flight-end', top + hero.height + 'px');
+      flight.style.setProperty('--flight-height', hero.height + 'px');
+      flight.style.setProperty('--flight-from', `translate3d(${dx}px,${dy}px,0) scale(${ratio})`);
+    }
+    // Keep changing heading offsets out of the entire globe's inherited styles.
+    const heading = sections[1].querySelector('.network-heading').style;
+    if (native) {
+      for (const key of ['--origin', '--routes', '--cities']) sections[1].style.removeProperty(key);
+    }
+    frames = { flight, native, heading, dx, dy, ratio, top, height: hero.height,
+      lowerEdge: (hero.bottom - start.top) / start.width,
+      plansTop: scroll + sections[2].getBoundingClientRect().top,
+      style: sections[0].style, map: sections[1].style };
   }
-  const { start, end } = frames;
-  const style = sections[0].style;
-  const map = sections[1].style;
-  const reduced = reducedMotion.matches;
+  const { top, height, dx, dy, ratio, lowerEdge, style, map } = frames;
+  const middle = scroll + window.innerHeight / 2;
+  currentSection.value = frames.plansTop <= middle ? 2 : top + height <= middle ? 1 : 0;
+  const p = Math.min(1, Math.max(0, (scroll - top) / height));
+  if (p === frames.lastProgress) return;
+  frames.lastProgress = p;
   const progress = reduced ? 1 : p;
   const t = ramp(progress, .02, .97);
-  const scale = 1 + (start.width / end.width - 1) * (1 - t);
-  // Interpolate the two measured frames in viewport space. Once docked,
-  // the planet scrolls away with the network section just like its controls.
-  const x = (start.left - end.left) * (1 - t);
-  const y = (start.top - end.top + hero.height) * (1 - t) - (1 - progress) * hero.height;
-  const lowerEdge = (hero.height - (start.top - frames.top)) / start.width;
-  frames.flight.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
+  // Match NodeMap's scroll timeline. Ease the viewport compensation to zero
+  // velocity so the globe joins the moving document without a hard stop.
+  const remaining = progress <= .9 ? .95 - progress : 5 * (1 - progress) ** 2;
+  const y = dy * (1 - t) - remaining * height;
+  if (!frames.native) {
+    const scale = 1 + (ratio - 1) * (1 - t);
+    frames.flight.style.transform = `translate3d(${dx * (1 - t)}px,${y}px,0) scale(${scale})`;
+  }
   const fade = (.15 + lowerEdge) / 1.3;
   camera.surfaceEnd = fade + (1.2 - fade) * t;
-  map.setProperty('--heading-shift', Math.min(0, y) + 'px');
+  frames.heading.setProperty('--heading-shift', Math.min(0, y) + 'px');
   map.setProperty('--network-copy', ramp(progress, .47, .86));
-  map.setProperty('--origin', ramp(progress, .66, .76));
-  map.setProperty('--routes', ramp(progress, .68, .98));
-  map.setProperty('--cities', ramp(progress, .72, .91));
+  if (!frames.native) {
+    map.setProperty('--origin', ramp(progress, .66, .76));
+    map.setProperty('--routes', ramp(progress, .68, .98));
+    map.setProperty('--cities', ramp(progress, .72, .91));
+  }
   map.setProperty('--interaction', progress >= .73 ? 'auto' : 'none');
   style.setProperty('--copy-opacity', reduced ? 1 : 1 - ramp(p, .04, .39));
   style.setProperty('--copy-events', !reduced && p > .36 ? 'none' : 'auto');
-  if (camera.progress !== progress) {
+  if (camera.progress !== progress || now == null) {
     camera.progress = progress;
     if (camera.scrolling) camera.traveling = true;
     camera.invalidate?.(now);
@@ -314,6 +342,7 @@ onMounted(() => {
   layoutObserver.observe(atlas.value.frame());
   layoutObserver.observe(landingPageRef.value);
   layoutObserver.observe(landingPageRef.value.querySelector('.section-map'));
+  layoutObserver.observe(landingPageRef.value.querySelector('.section-hero'));
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', measureScene);
   reducedMotion.addEventListener('change', measureScene);
