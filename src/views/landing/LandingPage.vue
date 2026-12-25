@@ -278,14 +278,19 @@ const updateScene = now => {
     sections[1].classList.toggle('pinned-map', pin);
     sections[1].style.setProperty('--track-height', hero.height + 'px');
     flight.classList.toggle('scroll-flight', native);
-    if (native) {
-      flight.style.removeProperty('transform');
-      flight.style.setProperty('--flight-start', top + 'px');
-      flight.style.setProperty('--flight-end', top + hero.height + 'px');
-      flight.style.setProperty('--flight-from', `translate3d(${dx}px,${dy}px,0) scale(${ratio})`);
+    const copy = sections[0].querySelector('.hero-content');
+    for (const layer of [copy, sections[1].querySelector('.atlas')]) {
+      layer.classList.toggle('scroll-copy', native);
+      if (native) {
+        layer.style.setProperty('--flight-start', top + 'px');
+        layer.style.setProperty('--flight-end', top + hero.height + 'px');
+      }
     }
     if (native) {
-      for (const key of ['--origin', '--routes', '--cities']) sections[1].style.removeProperty(key);
+      flight.style.removeProperty('transform');
+      flight.style.setProperty('--flight-from', `translate3d(${dx}px,${dy}px,0) scale(${ratio})`);
+      sections[0].style.removeProperty('--copy-opacity');
+      for (const key of ['--origin', '--routes', '--cities', '--list-opacity', '--network-copy']) sections[1].style.removeProperty(key);
     }
     frames = { flight, native, pin, dx, dy, ratio, top, height: hero.height,
       lowerEdge: (hero.bottom - start.top) / start.width,
@@ -309,19 +314,19 @@ const updateScene = now => {
   }
   const fade = (.15 + lowerEdge) / 1.3;
   camera.surfaceEnd = fade + (1.2 - fade) * t;
-  map.setProperty('--network-copy', ramp(progress, .47, .86));
   map.setProperty('--map-visibility', progress > .47 ? 'visible' : 'hidden');
   // Hold the list back until the shrinking globe clears its first row.
-  map.setProperty('--list-visibility', progress > (frames.pin ? .86 : .47) ? 'visible' : 'hidden');
-  map.setProperty('--list-opacity', frames.pin ? ramp(progress, .86, .98) : 'var(--network-copy)');
+  map.setProperty('--list-visibility', progress > (frames.pin ? .83 : .47) ? 'visible' : 'hidden');
   map.setProperty('--list-events', !frames.pin || progress >= .92 ? 'var(--interaction)' : 'none');
   if (!frames.native) {
+    map.setProperty('--network-copy', ramp(progress, .47, .86));
+    map.setProperty('--list-opacity', frames.pin ? ramp(progress, .83, 1) : 'var(--network-copy)');
+    style.setProperty('--copy-opacity', reduced ? 1 : 1 - ramp(p, .04, .39));
     map.setProperty('--origin', ramp(progress, .66, .76));
     map.setProperty('--routes', ramp(progress, .68, .98));
     map.setProperty('--cities', ramp(progress, .72, .91));
   }
   map.setProperty('--interaction', progress >= .73 ? 'auto' : 'none');
-  style.setProperty('--copy-opacity', reduced ? 1 : 1 - ramp(p, .04, .39));
   style.setProperty('--copy-events', !reduced && p > .36 ? 'none' : 'auto');
   if (camera.progress !== progress || now == null) {
     camera.progress = progress;
@@ -764,7 +769,17 @@ html.landing-viewport {
   .landing-page :is(.primary-btn,.secondary-btn) { padding-inline: 11px; gap: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .is-loaded .hero-content { animation: hero-in .65s ease-out backwards; }
+  .is-loaded .hero-content:not(.scroll-copy),
+  .is-loaded .hero-content.scroll-copy > * { animation: hero-in .65s ease-out backwards; }
+  .hero-content.scroll-copy {
+    animation: leave-hero auto linear both;
+    animation-timeline: scroll(root block);
+    animation-range: var(--flight-start) var(--flight-end);
+  }
+  @keyframes leave-hero {
+    0%, 4% { opacity: 1; animation-timing-function: cubic-bezier(.33333, 0, .66667, 1); }
+    39%, 100% { opacity: 0; }
+  }
   @keyframes hero-in { from { opacity: 0; transform: translateY(12px); } }
 }
 @media (prefers-reduced-motion: reduce) {

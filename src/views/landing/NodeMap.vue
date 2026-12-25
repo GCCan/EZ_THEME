@@ -384,6 +384,23 @@ onUnmounted(() => {
   transform-origin: top left;
   will-change: transform;
 }
+// Text and globe share one native timeline, including on reverse scroll.
+.scroll-copy .network-heading,
+.scroll-copy .regions,
+.scroll-copy .reset-view {
+  animation: show-heading auto linear both;
+  animation-timeline: scroll(root block);
+  animation-range: var(--flight-start) var(--flight-end);
+}
+.scroll-copy .regions, .scroll-copy .reset-view { animation-name: show-cities; }
+@keyframes show-heading {
+  0%, 47% { opacity: 0; animation-timing-function: cubic-bezier(.33333, 0, .66667, 1); }
+  86%, 100% { opacity: 1; }
+}
+@keyframes show-cities {
+  0%, 83% { opacity: 0; animation-timing-function: cubic-bezier(.22, 0, .78, 1); }
+  100% { opacity: 1; }
+}
 // Keep the flight tied to native scrolling, even between WebGL frames.
 .scroll-flight {
   --origin: 1;
