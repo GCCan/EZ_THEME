@@ -310,7 +310,9 @@ const updateScene = now => {
   const fade = (.15 + lowerEdge) / 1.3;
   camera.surfaceEnd = fade + (1.2 - fade) * t;
   map.setProperty('--network-copy', ramp(progress, .47, .86));
+  map.setProperty('--map-visibility', progress > .47 ? 'visible' : 'hidden');
   // Hold the list back until the shrinking globe clears its first row.
+  map.setProperty('--list-visibility', progress > (frames.pin ? .86 : .47) ? 'visible' : 'hidden');
   map.setProperty('--list-opacity', frames.pin ? ramp(progress, .86, .98) : 'var(--network-copy)');
   map.setProperty('--list-events', !frames.pin || progress >= .92 ? 'var(--interaction)' : 'none');
   if (!frames.native) {

@@ -297,7 +297,13 @@ onUnmounted(() => {
   z-index: 1;
   opacity: var(--network-copy, 0);
   pointer-events: var(--interaction, none);
-  &:focus-within { opacity: 1; }
+}
+// The globe is shared with the hero. Keep its controls out of focus until visible.
+.network-heading, .network-overlay {
+  visibility: var(--map-visibility, hidden);
+}
+.regions, .reset-view {
+  visibility: var(--list-visibility, hidden);
 }
 .network-heading {
   align-self: end;
