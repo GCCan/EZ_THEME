@@ -271,15 +271,15 @@ const updateScene = now => {
     const pin = mobile.matches && !reduced;
     const native = nativeFlight && pin;
     const stage = sections[1].querySelector('.map-stage');
-    // Measure within the stage, independent of its current sticky offset.
+    // Measure within the stage, independent of its current scroll offset.
     const dy = pin ? (start.top - hero.top) - (end.top - stage.getBoundingClientRect().top)
                    : start.top - end.top + .95 * hero.height;
     const ratio = start.width / end.width;
-    sections[1].classList.toggle('pinned-map', pin);
+    sections[1].classList.toggle('pinned-map', pin && !native);
     sections[1].style.setProperty('--track-height', hero.height + 'px');
     flight.classList.toggle('scroll-flight', native);
     const copy = sections[0].querySelector('.hero-content');
-    for (const layer of [copy, sections[1].querySelector('.atlas')]) {
+    for (const layer of [copy, stage, sections[1].querySelector('.atlas')]) {
       layer.classList.toggle('scroll-copy', native);
       if (native) {
         layer.style.setProperty('--flight-start', top + 'px');
@@ -457,14 +457,28 @@ html.landing-viewport {
   align-items: center;
   padding: calc(88px + env(safe-area-inset-top)) max(7vw, env(safe-area-inset-right)) calc(78px + env(safe-area-inset-bottom)) max(7vw, env(safe-area-inset-left));
 }
-// The track starts at the hero, while the section stays a normal scroll target.
+// Keep the canvas in document flow under Safari's toolbar. Sticky layers
+// are clipped there, so offset the stage on the globe's own scroll timeline.
 .section-map { display: flow-root; }
+.map-stage {
+  pointer-events: var(--interaction, none);
+  &.scroll-copy {
+    animation: hold-stage auto linear both;
+    animation-timeline: scroll(root block);
+    animation-range: var(--flight-start) var(--flight-end);
+  }
+}
+@keyframes hold-stage {
+  from { transform: translate3d(0, calc(-1 * var(--track-height)), 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+// Fallback for browsers without scroll timelines.
 .pinned-map {
   .map-track {
     margin-top: calc(-1 * var(--track-height));
     &::after { content: ''; display: block; height: var(--track-height); pointer-events: none; }
   }
-  .map-stage { position: sticky; top: 0; pointer-events: var(--interaction, none); }
+  .map-stage { position: sticky; top: 0; }
 }
 .hero-container, .plans-container { width: 100%; min-width: 0; margin-inline: auto; max-width: 1240px; }
 .hero-container {
