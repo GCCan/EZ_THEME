@@ -245,7 +245,7 @@ const ramp = (value, start, end) => {
   const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
   return t * t * (3 - 2 * t);
 };
-const updateScene = () => {
+const updateScene = now => {
   scrollFrame = null;
   const page = landingPageRef.value;
   if (!page) return;
@@ -289,7 +289,7 @@ const updateScene = () => {
   if (camera.progress !== progress) {
     camera.progress = progress;
     if (camera.scrolling) camera.traveling = true;
-    camera.invalidate?.();
+    camera.invalidate?.(now);
   }
 };
 const requestScene = () => {

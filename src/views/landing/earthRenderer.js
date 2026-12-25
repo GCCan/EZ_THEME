@@ -24,12 +24,18 @@ uniform sampler2D noiseMap;
 // independently of the night lights and wrap at the international date line.
 float clouds(vec2 uv) {
   vec2 p = uv * vec2(4.,1.4) + vec2(drift,0.);
+#ifdef MOBILE_GLOBE
+  float n = texture2D(noiseMap, p*.25).r * .48
+          + texture2D(noiseMap, p).a * .32
+          + texture2D(noiseMap, p*3.).r * .20;
+#else
   vec2 warp = texture2D(noiseMap, p*.5).ra - .5;
   p += .008 * warp;
   float n = texture2D(noiseMap, p*.25).r * .42
           + texture2D(noiseMap, p).a * .31
           + texture2D(noiseMap, p*3.).r * .18
           + texture2D(noiseMap, p*8.).a * .09;
+#endif
   return smoothstep(.52,.82,n);
 }
 
@@ -46,10 +52,14 @@ vec3 globe(float r, float facing, float dawn, float network) {
   float terrain = max(0., surface.b - .058) * 6.8;
   float cities = pow(max(0., surface.r - .149), .64);
   // Diffuse the strongest city lights into the surrounding haze.
+#ifdef MOBILE_GLOBE
+  float glow = surface.r * .65;
+#else
   vec2 d = vec2(.00065, .0013);
   float glow = (texture2D(night, uv+d).r + texture2D(night, uv-d).r
              + texture2D(night, uv+vec2(d.x,-d.y)).r
              + texture2D(night, uv+vec2(-d.x,d.y)).r) * .25;
+#endif
   float solar = facing - z*1.15;
   float daylight = max(0., solar);
   float dusk = daylight*daylight*(1.-.8*network);
@@ -73,6 +83,8 @@ vec3 globe(float r, float facing, float dawn, float network) {
 }
 
 void main() {
+  float y = .5 + xy.y / 2.6;
+  if (y >= surfaceEnd) discard;
   float network = smoothstep(.06,.66,flight);
   float r = length(xy);
   float altitude = r - 1.;
@@ -127,7 +139,6 @@ void main() {
   color *= mix(exposure,1.,flight) * (1. - smoothstep(.21,.3,altitude));
   float alpha = max(altitude <= 0. ? 1. : 0., min(1., max(color.r,max(color.g,color.b))));
   // Fade within the drawing buffer instead of repainting a full-size CSS mask.
-  float y = .5 + xy.y / 2.6;
   float fade = clamp((surfaceEnd - y) / .22, 0., 1.) * clamp(y * 10., 0., 1.);
   gl_FragColor = vec4(color,alpha) * fade;
 }`
@@ -151,8 +162,10 @@ function cloudNoise(gl) {
 export function drawEarth(canvas, image, opening, onReady, camera) {
   const gl = canvas.getContext('webgl', { antialias: false, depth: false, powerPreference: 'low-power' })
   if (!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < image.width) return
+  const mobile = Boolean(camera && matchMedia('(max-width: 900px), (pointer: coarse)').matches)
+  const source = mobile ? '#define MOBILE_GLOBE\n' + fragment : fragment
   const program = gl.createProgram()
-  for (const [kind, src] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+  for (const [kind, src] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, source]]) {
     const shader = gl.createShader(kind)
     gl.shaderSource(shader, src)
     gl.compileShader(shader)
@@ -181,7 +194,6 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
   gl.uniform1i(gl.getUniformLocation(program, 'noiseMap'), 1)
   const flight = gl.getUniformLocation(program, 'flight')
   const surfaceEnd = gl.getUniformLocation(program, 'surfaceEnd')
-  const mobile = matchMedia('(max-width: 900px), (pointer: coarse)')
   const drift = gl.getUniformLocation(program, 'drift')
   const center = gl.getUniformLocation(program, 'viewCenter')
   const seconds = gl.getUniformLocation(program, 'seconds')
@@ -192,24 +204,22 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
   function invalidate() {
     if (frame == null && visible && !document.hidden && fullSize) frame = requestAnimationFrame(render)
   }
-  function render(now) {
+  // Scroll and camera animations already run inside requestAnimationFrame.
+  // Draw their current pose immediately instead of queuing a second frame.
+  function updatePose(now) {
+    if (!mobile || now == null || !visible || document.hidden || !fullSize) return invalidate()
+    cancelAnimationFrame(frame)
+    render(now, true)
+  }
+  function render(now, poseChanged = false) {
     frame = null
     const progress = camera?.progress || 0
-    const traveling = camera?.traveling
-    const mobileMap = mobile.matches && progress === 1
-    const limit = traveling ? 512 : mobileMap ? 896 : fullSize
-    const size = Math.min(fullSize, limit)
-    const resized = canvas.width !== size
-    // Keep native scrolling independent of shader work on touch devices.
+    const mobileMap = mobile && progress === 1
     const idle = finished && !camera?.moving && progress === previous
-    const interval = traveling ? 32 : idle ? 40 : mobile.matches && progress === 0 ? 32 : 0
-    if (!resized && !motion.matches && last != null && now - last < interval) {
+    const interval = idle ? 40 : mobile && progress === 0 ? 30 : 0
+    if (!poseChanged && !motion.matches && last != null && now - last < interval) {
       invalidate()
       return
-    }
-    if (resized) {
-      canvas.width = canvas.height = size
-      gl.viewport(0, 0, size, size)
     }
     gl.uniform1f(surfaceEnd, camera?.surfaceEnd ?? 1.25)
     const dt = last == null ? 0 : Math.min(now - last, 100)
@@ -234,7 +244,7 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
       onReady()
     }
     // At the map the camera is stationary. Drag and selection invalidate it.
-    if (!motion.matches && !traveling && !mobileMap) invalidate()
+    if (!motion.matches && !camera?.traveling && !mobileMap) invalidate()
   }
   function sync() {
     cancelAnimationFrame(frame)
@@ -242,12 +252,17 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
     last = null
     invalidate()
   }
-  if (camera) camera.invalidate = invalidate
+  if (camera) camera.invalidate = updatePose
   const resize = new ResizeObserver(() => {
     const density = camera ? Math.max(2, devicePixelRatio) : devicePixelRatio
-    const size = Math.min(mobile.matches && camera ? 1080 : 1920, Math.ceil(canvas.clientWidth * density))
+    // Keep one backing store through sunrise, scroll and drag on iOS.
+    const size = Math.min(mobile ? 768 : 1920, Math.ceil(canvas.clientWidth * density))
     if (size === fullSize) return
     fullSize = size
+    if (size) {
+      canvas.width = canvas.height = size
+      gl.viewport(0, 0, size, size)
+    }
     sync()
   })
   const observer = new IntersectionObserver(([entry]) => {
