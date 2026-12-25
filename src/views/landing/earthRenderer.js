@@ -17,6 +17,7 @@ uniform vec2 viewCenter;
 uniform float seconds;
 uniform float drift;
 uniform float flight;
+uniform float surfaceEnd;
 uniform sampler2D noiseMap;
 
 // Warp a tileable noise field in longitude/latitude so the cloud bands move
@@ -49,7 +50,8 @@ vec3 globe(float r, float facing, float dawn, float network) {
   float glow = (texture2D(night, uv+d).r + texture2D(night, uv-d).r
              + texture2D(night, uv+vec2(d.x,-d.y)).r
              + texture2D(night, uv+vec2(-d.x,d.y)).r) * .25;
-  float daylight = max(0., facing - z*1.15);
+  float solar = facing - z*1.15;
+  float daylight = max(0., solar);
   float dusk = daylight*daylight*(1.-.8*network);
 
   vec3 color = vec3(.015,.037,.079);
@@ -60,6 +62,11 @@ vec3 globe(float r, float facing, float dawn, float network) {
   color += cities * vec3(.12,.075,.03) * sin(uv.x*433. + uv.y*114. + drift*1880.);
   color *= 1. - cloud*.23;
   color += vec3(.53,.68,.88) * cloud * (.18 + .68*dusk*dawn);
+  // High clouds catch the first warm light before the ground does.
+  float twilight = dawn * (1. - network) * smoothstep(.12,.66,facing);
+  float grazing = smoothstep(-.14,.08,solar) * (1. - smoothstep(.1,.58,solar));
+  float crest = smoothstep(.04,.54,cloud) * (1. - smoothstep(.54,1.,cloud));
+  color += twilight * grazing * (vec3(.31,.185,.08)*crest + vec3(.085,.06,.046)*cloud);
   color += vec3(1.,.72,.38) * cities * .55 * sin(flight*3.141593);
   color += network * (vec3(.034,.06,.091) * terrain + vec3(.008,.018,.04));
   return color;
@@ -99,6 +106,9 @@ void main() {
   vec3 atmosphere = vec3(.17,.4,.82) * density * (.11 + facing*facing*(.42 + .43*dawn));
   atmosphere += vec3(.45,.73,1.) * edge * (.16 + .78*facing);
   atmosphere.b *= 1. - .44 * arc * dawn;
+  // A thin warm lower layer gives way to cooler high-altitude haze.
+  float scatter = light * pow(facing, 8.) * density * (1. - edge);
+  atmosphere += scatter * mix(vec3(.39,.21,.085), vec3(.12,.23,.42), smoothstep(.0,.045,altitude));
   vec3 ground = color;
   color = atmosphere;
   color += vec3(.93,.5,.19) * arc * light * (edge + .43*density);
@@ -116,7 +126,10 @@ void main() {
   color += network * (vec3(.19,.4,.66)*edge + vec3(.11,.2,.37)*density * (.28 + facing));
   color *= mix(exposure,1.,flight) * (1. - smoothstep(.21,.3,altitude));
   float alpha = max(altitude <= 0. ? 1. : 0., min(1., max(color.r,max(color.g,color.b))));
-  gl_FragColor = vec4(color,alpha);
+  // Fade within the drawing buffer instead of repainting a full-size CSS mask.
+  float y = .5 + xy.y / 2.6;
+  float fade = clamp((surfaceEnd - y) / .22, 0., 1.) * clamp(y * 10., 0., 1.);
+  gl_FragColor = vec4(color,alpha) * fade;
 }`
 
 function cloudNoise(gl) {
@@ -167,21 +180,39 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
   const noise = cloudNoise(gl)
   gl.uniform1i(gl.getUniformLocation(program, 'noiseMap'), 1)
   const flight = gl.getUniformLocation(program, 'flight')
+  const surfaceEnd = gl.getUniformLocation(program, 'surfaceEnd')
+  const mobile = matchMedia('(max-width: 900px), (pointer: coarse)')
   const drift = gl.getUniformLocation(program, 'drift')
   const center = gl.getUniformLocation(program, 'viewCenter')
   const seconds = gl.getUniformLocation(program, 'seconds')
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let visible = true, frame, last, elapsed = 0, ready = false
   let finished = !opening
-  let previous = 0
+  let previous = 0, fullSize = 0
+  function invalidate() {
+    if (frame == null && visible && !document.hidden && fullSize) frame = requestAnimationFrame(render)
+  }
   function render(now) {
+    frame = null
     const progress = camera?.progress || 0
-    // Keep the full frame rate while the projection is changing.
-    if (finished && !camera?.moving && progress === previous && last != null && now - last < 40) {
-      frame = requestAnimationFrame(render)
+    const traveling = camera?.traveling
+    const mobileMap = mobile.matches && progress === 1
+    const limit = traveling ? 512 : mobileMap ? 896 : fullSize
+    const size = Math.min(fullSize, limit)
+    const resized = canvas.width !== size
+    // Keep native scrolling independent of shader work on touch devices.
+    const idle = finished && !camera?.moving && progress === previous
+    const interval = traveling ? 32 : idle ? 40 : mobile.matches && progress === 0 ? 32 : 0
+    if (!resized && !motion.matches && last != null && now - last < interval) {
+      invalidate()
       return
     }
-    const dt = last == null ? 0 : now - last
+    if (resized) {
+      canvas.width = canvas.height = size
+      gl.viewport(0, 0, size, size)
+    }
+    gl.uniform1f(surfaceEnd, camera?.surfaceEnd ?? 1.25)
+    const dt = last == null ? 0 : Math.min(now - last, 100)
     elapsed += dt
     previous = progress
     gl.uniform1f(flight, progress)
@@ -202,19 +233,21 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
       ready = true
       onReady()
     }
-    if (!motion.matches) frame = requestAnimationFrame(render)
+    // At the map the camera is stationary. Drag and selection invalidate it.
+    if (!motion.matches && !traveling && !mobileMap) invalidate()
   }
   function sync() {
     cancelAnimationFrame(frame)
+    frame = null
     last = null
-    if (visible && !document.hidden) frame = requestAnimationFrame(render)
+    invalidate()
   }
-  if (camera) camera.redraw = sync
+  if (camera) camera.invalidate = invalidate
   const resize = new ResizeObserver(() => {
-    const size = Math.min(1920, Math.ceil(canvas.clientWidth * (camera ? Math.max(2, devicePixelRatio) : devicePixelRatio)))
-    if (!size) return
-    canvas.width = canvas.height = size
-    gl.viewport(0, 0, size, size)
+    const density = camera ? Math.max(2, devicePixelRatio) : devicePixelRatio
+    const size = Math.min(mobile.matches && camera ? 1080 : 1920, Math.ceil(canvas.clientWidth * density))
+    if (size === fullSize) return
+    fullSize = size
     sync()
   })
   const observer = new IntersectionObserver(([entry]) => {
@@ -231,7 +264,7 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
     resize.disconnect()
     document.removeEventListener('visibilitychange', sync)
     motion.removeEventListener('change', sync)
-    if (camera) delete camera.redraw
+    if (camera) delete camera.invalidate
     gl.deleteTexture(noise)
     gl.deleteTexture(texture)
     gl.deleteBuffer(buffer)

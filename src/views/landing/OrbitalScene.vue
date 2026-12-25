@@ -85,6 +85,8 @@ svg, canvas { position: absolute; inset: 0; width: 100%; height: 100%; overflow:
 canvas { inset: -15%; width: 130%; height: 130%; }
 @media (prefers-reduced-motion: no-preference) {
   .fallback.loading { animation: reveal .8s .6s ease both; }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 901px) and (pointer: fine) {
   svg circle:nth-child(4n) { animation: twinkle 4s ease-in-out infinite alternate; }
   svg circle:nth-child(7n) { animation: twinkle 7s -3s ease-in-out infinite alternate; }
 }

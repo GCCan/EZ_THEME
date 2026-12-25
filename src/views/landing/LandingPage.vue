@@ -64,8 +64,8 @@
             <article class="landing-plan-card" v-for="plan in plans" :key="plan.id" :data-metal="plan.metal">
               <div class="plan-face">
                 <svg class="engraving" viewBox="0 0 360 166" preserveAspectRatio="none" aria-hidden="true">
-                  <path v-for="n in 26" :key="n"
-                    :d="`M116 ${192 + n * 2} C210 ${98 - n * 3} 290 ${206 - n * 5} 380 ${23 + n * 5}`" />
+                  <path v-for="n in 18" :key="n"
+                    :d="`M72 ${190 + n * 3} Q200 ${36 + n * 4} 380 ${63 + n * 5}`" />
                 </svg>
                 <img v-if="siteConfig.showLogo" class="plan-seal" src="/images/logo.png" alt="" width="84" height="84">
                 <h3 class="plan-name">{{ plan.name }}</h3>
@@ -215,6 +215,31 @@ const goToSection = (index) => {
 };
 // Native document scroll remains the only timeline, including on touch screens.
 let scrollFrame;
+let scrollEnd;
+let frames;
+const mobile = matchMedia('(max-width: 900px), (pointer: coarse)');
+const measureScene = () => {
+  frames = null;
+  requestScene();
+};
+const onScroll = () => {
+  if (mobile.matches && !reducedMotion.matches) {
+    if (!camera.scrolling) {
+      camera.scrolling = true;
+      landingPageRef.value?.classList.add('is-scrolling');
+    }
+    clearTimeout(scrollEnd);
+    scrollEnd = setTimeout(() => {
+      camera.scrolling = false;
+      landingPageRef.value?.classList.remove('is-scrolling');
+      if (camera.traveling) {
+        camera.traveling = false;
+        camera.invalidate?.();
+      }
+    }, 180);
+  }
+  requestScene();
+};
 
 const ramp = (value, start, end) => {
   const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
@@ -229,9 +254,16 @@ const updateScene = () => {
   const middle = window.innerHeight / 2;
   currentSection.value = sections[2].getBoundingClientRect().top <= middle ? 2 : hero.bottom <= middle ? 1 : 0;
   const p = Math.min(1, Math.max(0, -hero.top / hero.height));
-  const start = startFrame.value.getBoundingClientRect();
-  const end = atlas.value?.frame()?.getBoundingClientRect();
-  if (!end?.width) return;
+  // Both frames move with the document. Their relative offsets only change on layout.
+  if (!frames) {
+    const start = startFrame.value.getBoundingClientRect();
+    const end = atlas.value?.frame()?.getBoundingClientRect();
+    if (!end?.width) return;
+    frames = { start, end, top: hero.top, flight: sections[1].querySelector('.flight') };
+  } else if (camera.progress === 1 && p === 1 && !reducedMotion.matches) {
+    return;
+  }
+  const { start, end } = frames;
   const style = sections[0].style;
   const map = sections[1].style;
   const reduced = reducedMotion.matches;
@@ -242,10 +274,10 @@ const updateScene = () => {
   // the planet scrolls away with the network section just like its controls.
   const x = (start.left - end.left) * (1 - t);
   const y = (start.top - end.top + hero.height) * (1 - t) - (1 - progress) * hero.height;
-  const lowerEdge = (hero.height - (start.top - hero.top)) / start.width;
-  map.setProperty('--planet-transform', `translate3d(${x}px,${y}px,0) scale(${scale})`);
+  const lowerEdge = (hero.height - (start.top - frames.top)) / start.width;
+  frames.flight.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
   const fade = (.15 + lowerEdge) / 1.3;
-  map.setProperty('--surface-end', (fade + (1.2 - fade) * t) * 100 + '%');
+  camera.surfaceEnd = fade + (1.2 - fade) * t;
   map.setProperty('--heading-shift', Math.min(0, y) + 'px');
   map.setProperty('--network-copy', ramp(progress, .47, .86));
   map.setProperty('--origin', ramp(progress, .66, .76));
@@ -256,7 +288,8 @@ const updateScene = () => {
   style.setProperty('--copy-events', !reduced && p > .36 ? 'none' : 'auto');
   if (camera.progress !== progress) {
     camera.progress = progress;
-    if (reduced) camera.redraw?.();
+    if (camera.scrolling) camera.traveling = true;
+    camera.invalidate?.();
   }
 };
 const requestScene = () => {
@@ -276,13 +309,14 @@ onMounted(() => {
   document.head.prepend(themeColor);
   document.documentElement.classList.add('landing-viewport');
   loadPlans();
-  layoutObserver = new ResizeObserver(requestScene);
+  layoutObserver = new ResizeObserver(measureScene);
   layoutObserver.observe(startFrame.value);
   layoutObserver.observe(atlas.value.frame());
   layoutObserver.observe(landingPageRef.value);
-  window.addEventListener('scroll', requestScene, { passive: true });
-  window.addEventListener('resize', requestScene);
-  reducedMotion.addEventListener('change', requestScene);
+  layoutObserver.observe(landingPageRef.value.querySelector('.section-map'));
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', measureScene);
+  reducedMotion.addEventListener('change', measureScene);
   updateScene();
   entranceFrame = requestAnimationFrame(() => { isLoaded.value = true; });
 });
@@ -290,13 +324,14 @@ onUnmounted(() => {
   disposed = true;
   plansController.abort();
   layoutObserver?.disconnect();
-  window.removeEventListener('scroll', requestScene);
-  window.removeEventListener('resize', requestScene);
-  reducedMotion.removeEventListener('change', requestScene);
+  window.removeEventListener('scroll', onScroll);
+  window.removeEventListener('resize', measureScene);
+  reducedMotion.removeEventListener('change', measureScene);
   cancelAnimationFrame(scrollFrame);
   document.documentElement.classList.remove('landing-viewport');
   document.documentElement.style.removeProperty('--landing-background');
   themeColor.remove();
+  clearTimeout(scrollEnd);
   clearTimeout(transitionTimer);
   cancelAnimationFrame(entranceFrame);
 });
@@ -478,7 +513,8 @@ html.landing-viewport {
   border-radius: 19px;
   border: 1px solid color-mix(in srgb, var(--metal) 20%, transparent);
   background: linear-gradient(165deg, color-mix(in srgb, var(--metal) 7%, #0b0d11), #0b0d10 80%);
-  transition: border-color var(--motion-settle);
+  box-shadow: inset 0 1px #ffedc680, 0 16px 40px #0003;
+  transition: border-color var(--motion-settle), box-shadow var(--motion-settle);
   overflow-wrap: anywhere;
   &[data-metal="gold"] {
     --metal: #e9c58d;
@@ -490,7 +526,10 @@ html.landing-viewport {
     --face-ink: #f5f8ff;
     --alloy: #192332, #445368 30%, #202c40 60%, #344359 82%, #152031;
   }
-  &:is(:hover, :focus-within) { border-color: color-mix(in srgb, var(--metal) 55%, transparent); }
+  &:is(:hover, :focus-within) {
+    border-color: #f8d59b99;
+    box-shadow: 0 12px 44px #ecad5412, inset 0 -12px 32px #ffd99606;
+  }
 }
 .plan-face {
   position: relative;
@@ -505,7 +544,9 @@ html.landing-viewport {
   padding: 24px var(--pad);
   border-radius: 19px 19px 0 0;
   color: var(--face-ink);
-  background: repeating-linear-gradient(0deg, #ffffff07 0 1px, #00000006 1px 2px, transparent 2px 3px),
+  background:
+    radial-gradient(ellipse 58% 74% at 83% 41%, #fff3ce52, transparent 78%),
+    linear-gradient(0deg, #ffffff07 0 1px, #00000006 1px 2px, transparent 2px) 0 0 / 100% 3px,
     linear-gradient(119deg, var(--alloy));
   box-shadow: inset 0 1px 0 #ffffff66, inset 0 -1px 0 #0002;
   &::after {
@@ -525,8 +566,9 @@ html.landing-viewport {
   fill: none;
   stroke: var(--face-ink);
   stroke-width: .65;
-  opacity: .19;
+  opacity: .21;
   z-index: -2;
+  path:first-child { stroke: #fff3d2; stroke-width: 2; }
 }
 .plan-seal {
   position: absolute;
@@ -576,12 +618,13 @@ html.landing-viewport {
 }
 .plan-description { margin-top: 10px; }
 .landing-plan-card .plan-btn {
-  --button: color-mix(in srgb, var(--metal) 72%, white);
+  --button: linear-gradient(110deg, #ebcb97, #fff0d2 48%, #efd2a4);
+  &:enabled { box-shadow: inset 0 1px #fff9, 0 3px 18px #f4c3770d; }
   margin-top: 14px;
   width: 100%;
   min-height: 46px;
 }
-.landing-page .landing-plan-card .plan-btn:hover:enabled { background: color-mix(in srgb, var(--metal) 48%, white); }
+.landing-page .landing-plan-card .plan-btn:hover:enabled { background: #ffebc6; }
 .plan-btn:disabled { color: var(--muted); opacity: .6; cursor: not-allowed; }
 .page-indicators {
   position: fixed;

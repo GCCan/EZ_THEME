@@ -1,5 +1,5 @@
 <template>
-  <div class="atlas" @keydown.esc="clearSelection">
+  <div class="atlas" @keydown.esc="picker ? picker = null : clearSelection()">
     <div class="network-heading">
       <h2>{{ labels.title }}</h2>
       <div v-if="points.length" class="stats">
@@ -45,14 +45,22 @@
               :class="{ selected: highlighted === point.code, offline: point.online === 0 }"
               :style="{ ...position(point), '--diameter': 5 + Math.min(4, (point.total || point.count || 1) - 1) + 'px' }"
               :aria-label="name(point)" :aria-pressed="active?.code === point.code" @pointerenter="preview($event, point)" @pointerleave="hovered = ''"
-              @click="select(point)">
-              <span v-if="highlighted === point.code" class="tooltip"
-                :class="{ 'align-left': point.x < 120, 'align-right': point.x > 480 }">
+              @click="pickPin(point, $event)">
+              <span v-if="!picker && highlighted === point.code" class="tooltip"
+                :class="{ 'align-left': point.x < 120, 'align-right': point.x > 480, below: nearOrigin(point) }">
                 {{ name(point) }}
                 <small v-if="locale.startsWith('zh') && point.en">{{ point.en }}</small>
               </span>
               <span v-else-if="!highlighted && captions[point.code]" :class="captions[point.code]">{{ name(point) }}</span>
             </button>
+            <div v-if="picker" class="pin-picker" role="group" :aria-label="labels.cities"
+              :class="{ below: picker.y < 230 }"
+              :style="{ top: picker.y / 6 + '%', left: 'clamp(74px, ' + picker.x / 6 + '%, 100% - 74px)' }">
+              <button v-for="city in picker.cities" :key="city.code" type="button"
+                :aria-pressed="selected === city.code" @click="select(city)">
+                {{ name(city) }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -96,6 +104,8 @@ const start = computed(() => vector(entrances[gateway.value]));
 const view = ref([props.camera.lon, props.camera.lat]);
 const project = computed(() => projection(...view.value));
 const origin = computed(() => project.value(start.value));
+const nearOrigin = point => origin.value.visible &&
+  Math.hypot(point.x - origin.value.x, point.y - origin.value.y) < 65;
 // Keep the button order independent of route geometry and API response order.
 const cityOrder = [
   'HKG', 'MFM', 'TPE', 'SIN', 'CCH', 'TYO', 'AUH',
@@ -145,9 +155,28 @@ let animation;
 function orient(lon, lat) {
   view.value = [lon, lat];
   Object.assign(props.camera, { lon, lat });
-  if (reduced.matches) props.camera.redraw?.();
+  props.camera.invalidate?.();
+}
+// Compare projected distances in CSS pixels, including at mobile scale.
+const picker = ref(null);
+function pickPin(point, event) {
+  const diameter = world.value.getBoundingClientRect().width;
+  const radius = event.pointerType === 'touch' ? 15 : 12;
+  const nearby = visiblePoints.value.filter(other =>
+    Math.hypot(other.x - point.x, other.y - point.y) * diameter / 600 <= radius
+  );
+  const cities = cityButtons.value.filter(city => nearby.some(other => other.code === city.code));
+  if (cities.length < 2) return select(point);
+  cancelAnimationFrame(animation);
+  props.camera.moving = false;
+  hovered.value = '';
+  picker.value = { x: point.x, y: point.y, cities };
+}
+function dismissPicker(event) {
+  if (picker.value && !event.target.closest('.pin-picker')) picker.value = null;
 }
 function focusRoute() {
+  picker.value = null;
   cancelAnimationFrame(animation);
   const [lon, lat] = view.value;
   const [toLon, toLat] = active.value
@@ -170,7 +199,7 @@ function selectGateway(key) {
   focusRoute();
 }
 function preview(event, point) {
-  if (!drag.value && event.pointerType === 'mouse') hovered.value = point.code;
+  if (!picker.value && !drag.value && event.pointerType === 'mouse') hovered.value = point.code;
 }
 function clearSelection() {
   hovered.value = selected.value = '';
@@ -208,6 +237,7 @@ function stopDrag(event) {
   drag.value = null;
 }
 watch(points, list => {
+  picker.value = null;
   if (selected.value && !list.some(point => point.code === selected.value)) clearSelection();
 });
 let observer;
@@ -229,6 +259,7 @@ onMounted(() => {
       const entry = entries[entries.length - 1];
       visible = entry.isIntersecting;
       inView.value = entry.intersectionRatio >= .18;
+      if (!inView.value) picker.value = null;
       sync();
     }, { threshold: [0, .18] });
     observer.observe(viewport.value);
@@ -236,12 +267,14 @@ onMounted(() => {
     visible = inView.value = true;
     sync();
   }
+  document.addEventListener('pointerdown', dismissPicker);
   document.addEventListener('visibilitychange', sync);
 });
 onUnmounted(() => {
   cancelAnimationFrame(animation);
   observer?.disconnect();
   monitor?.stop();
+  document.removeEventListener('pointerdown', dismissPicker);
   document.removeEventListener('visibilitychange', sync);
 });
 </script>
@@ -343,7 +376,7 @@ onUnmounted(() => {
 }
 .flight {
   transform-origin: top left;
-  transform: var(--planet-transform);
+  will-change: transform;
 }
 .planet {
   width: 100%;
@@ -356,8 +389,11 @@ onUnmounted(() => {
     opacity: var(--origin, 0);
   }
 }
-.planet :deep(canvas), .planet :deep(svg) {
-  mask-image: linear-gradient(transparent 0%, black 10%, black calc(var(--surface-end, 125%) - 22%), transparent var(--surface-end, 125%));
+.planet :deep(svg) {
+  mask-image: linear-gradient(transparent, black 10%, black 88%, transparent);
+}
+:global(.landing-page.is-scrolling .beam), :global(.landing-page.is-scrolling .origin::after) {
+  animation-play-state: paused !important;
 }
 .arcs { overflow: visible; fill: none; }
 .route {
@@ -417,6 +453,7 @@ onUnmounted(() => {
   .east { left: 20px; }
   .tooltip {
     bottom: 23px;
+    &.below { bottom: auto; top: 23px; }
     &.align-left { left: 0; }
     &.align-right { right: 0; }
     border-radius: 8px;
@@ -426,6 +463,33 @@ onUnmounted(() => {
     color: #ffe2ae;
     small { display: block; color: var(--muted); }
   }
+}
+.pin-picker {
+  position: absolute;
+  z-index: 3;
+  pointer-events: var(--interaction, none);
+  max-height: 144px;
+  overflow: auto;
+  width: 148px;
+  margin-left: -74px;
+  transform: translateY(calc(-100% - 30px));
+  &.below { transform: translateY(18px); }
+  padding: 4px;
+  border: 1px solid #ffe2ae59;
+  border-radius: 14px;
+  box-shadow: 0 10px 32px #0009;
+  background: #0b101bf7;
+  button {
+    width: 100%;
+    min-height: 44px;
+    font-size: 14px;
+    border-radius: 10px;
+    color: #eef5ff;
+    &:is(:hover, :focus-visible, [aria-pressed=true]) { background: #ffdc991c; color: #ffe2ae; }
+  }
+}
+@media (pointer: coarse) {
+  .atlas .pin::before { content: ''; position: absolute; inset: -6px; }
 }
 .atlas .reset-view {
   position: absolute;
