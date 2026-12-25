@@ -648,12 +648,14 @@ html.landing-viewport {
 .plan-description { margin-top: 10px; }
 .landing-plan-card .plan-btn {
   --button: linear-gradient(110deg, #ebcb97, #fff0d2 48%, #efd2a4);
-  &:enabled { box-shadow: inset 0 1px #fff9, 0 3px 18px #f4c3770d; }
+  &:enabled {
+    box-shadow: inset 0 1px #fff9, inset 0 0 0 100px var(--highlight, #fff0), 0 3px 18px #f4c3770d;
+    transition: box-shadow var(--motion-quick), scale var(--motion-quick) var(--ease-out);
+  }
   margin-top: 14px;
   width: 100%;
   min-height: 46px;
 }
-.landing-page .landing-plan-card .plan-btn:hover:enabled { background: #ffebc6; }
 .plan-btn:disabled { color: var(--muted); opacity: .6; cursor: not-allowed; }
 .page-indicators {
   position: fixed;
@@ -674,7 +676,8 @@ html.landing-viewport {
 .page-transition-mask { position: fixed; inset: 0; z-index: 100; background: var(--landing-background); pointer-events: none; opacity: 0; transition: opacity var(--motion-quick) var(--ease-out); &.active { opacity: 1; pointer-events: auto; } }
 @media (hover: hover) {
   .landing-page .enter-btn:hover { border-color: #ffffff52; }
-  .landing-page :is(.primary-btn,.plan-btn):hover:enabled { background: #d9e7f5; }
+  .landing-page :is(.primary-btn,.plans-state .plan-btn):hover:enabled { background: #d9e7f5; }
+  .landing-plan-card .plan-btn:hover:enabled { --highlight: #ffffff38; }
   .landing-page .primary-btn:hover svg { translate: 3px 0; }
   .landing-page .secondary-btn:hover svg { translate: 0 3px; }
 }
