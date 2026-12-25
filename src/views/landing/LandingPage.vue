@@ -41,7 +41,11 @@
       </section>
 
       <section class="fullpage-section section-map">
-        <NodeMap ref="atlas" :camera="camera" :labels="mapLabels" :locale="locale" :regions="siteConfig.nodeRegions" />
+        <div class="map-track">
+          <div class="map-stage">
+            <NodeMap ref="atlas" :camera="camera" :labels="mapLabels" :locale="locale" :regions="siteConfig.nodeRegions" />
+          </div>
+        </div>
       </section>
 
       <!-- 第三屏：套餐页 -->
@@ -264,25 +268,26 @@ const updateScene = now => {
     const flight = sections[1].querySelector('.flight');
     const top = scroll + hero.top;
     const dx = start.left - end.left;
-    // Compensate 1:1 for the first 90%, then taper to zero speed over
-    // the last 10%. The integral is .95 of a viewport, not a full one.
-    const dy = start.top - end.top + .95 * hero.height;
+    const pin = mobile.matches && !reduced;
+    const native = nativeFlight && pin;
+    const stage = sections[1].querySelector('.map-stage');
+    // Measure within the stage, independent of its current sticky offset.
+    const dy = pin ? (start.top - hero.top) - (end.top - stage.getBoundingClientRect().top)
+                   : start.top - end.top + .95 * hero.height;
     const ratio = start.width / end.width;
-    const native = nativeFlight && mobile.matches && !reduced;
+    sections[1].classList.toggle('pinned-map', pin);
+    sections[1].style.setProperty('--track-height', hero.height + 'px');
     flight.classList.toggle('scroll-flight', native);
     if (native) {
       flight.style.removeProperty('transform');
       flight.style.setProperty('--flight-start', top + 'px');
       flight.style.setProperty('--flight-end', top + hero.height + 'px');
-      flight.style.setProperty('--flight-height', hero.height + 'px');
       flight.style.setProperty('--flight-from', `translate3d(${dx}px,${dy}px,0) scale(${ratio})`);
     }
-    // Keep changing heading offsets out of the entire globe's inherited styles.
-    const heading = sections[1].querySelector('.network-heading').style;
     if (native) {
       for (const key of ['--origin', '--routes', '--cities']) sections[1].style.removeProperty(key);
     }
-    frames = { flight, native, heading, dx, dy, ratio, top, height: hero.height,
+    frames = { flight, native, pin, dx, dy, ratio, top, height: hero.height,
       lowerEdge: (hero.bottom - start.top) / start.width,
       plansTop: scroll + sections[2].getBoundingClientRect().top,
       style: sections[0].style, map: sections[1].style };
@@ -295,19 +300,19 @@ const updateScene = now => {
   frames.lastProgress = p;
   const progress = reduced ? 1 : p;
   const t = ramp(progress, .02, .97);
-  // Match NodeMap's scroll timeline. Ease the viewport compensation to zero
-  // velocity so the globe joins the moving document without a hard stop.
-  const remaining = progress <= .9 ? .95 - progress : 5 * (1 - progress) ** 2;
-  const y = dy * (1 - t) - remaining * height;
   if (!frames.native) {
+    const remaining = progress <= .9 ? .95 - progress : 5 * (1 - progress) ** 2;
+    const y = dy * (1 - t) - (frames.pin ? 0 : remaining * height);
     frames.flight.style.setProperty('--sun-opacity', 1 - ramp(progress, .12, .62));
     const scale = 1 + (ratio - 1) * (1 - t);
     frames.flight.style.transform = `translate3d(${dx * (1 - t)}px,${y}px,0) scale(${scale})`;
   }
   const fade = (.15 + lowerEdge) / 1.3;
   camera.surfaceEnd = fade + (1.2 - fade) * t;
-  frames.heading.setProperty('--heading-shift', Math.min(0, y) + 'px');
   map.setProperty('--network-copy', ramp(progress, .47, .86));
+  // Hold the list back until the shrinking globe clears its first row.
+  map.setProperty('--list-opacity', frames.pin ? ramp(progress, .86, .98) : 'var(--network-copy)');
+  map.setProperty('--list-events', !frames.pin || progress >= .92 ? 'var(--interaction)' : 'none');
   if (!frames.native) {
     map.setProperty('--origin', ramp(progress, .66, .76));
     map.setProperty('--routes', ramp(progress, .68, .98));
@@ -346,7 +351,7 @@ onMounted(() => {
   layoutObserver.observe(landingPageRef.value.querySelector('.section-map'));
   layoutObserver.observe(landingPageRef.value.querySelector('.section-hero'));
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', measureScene);
+  mobile.addEventListener('change', measureScene);
   reducedMotion.addEventListener('change', measureScene);
   updateScene();
   entranceFrame = requestAnimationFrame(() => { isLoaded.value = true; });
@@ -356,7 +361,7 @@ onUnmounted(() => {
   plansController.abort();
   layoutObserver?.disconnect();
   window.removeEventListener('scroll', onScroll);
-  window.removeEventListener('resize', measureScene);
+  mobile.removeEventListener('change', measureScene);
   reducedMotion.removeEventListener('change', measureScene);
   cancelAnimationFrame(scrollFrame);
   document.documentElement.classList.remove('landing-viewport');
@@ -437,13 +442,22 @@ html.landing-viewport {
 .landing-tools {
   flex: none;
 }
-.fullpage-section {
+.section-hero, .map-stage, .section-plans {
   position: relative;
   min-height: 100vh;
   min-height: 100svh;
   display: grid;
   align-items: center;
   padding: calc(88px + env(safe-area-inset-top)) max(7vw, env(safe-area-inset-right)) calc(78px + env(safe-area-inset-bottom)) max(7vw, env(safe-area-inset-left));
+}
+// The track starts at the hero, while the section stays a normal scroll target.
+.section-map { display: flow-root; }
+.pinned-map {
+  .map-track {
+    margin-top: calc(-1 * var(--track-height));
+    &::after { content: ''; display: block; height: var(--track-height); pointer-events: none; }
+  }
+  .map-stage { position: sticky; top: 0; pointer-events: var(--interaction, none); }
 }
 .hero-container, .plans-container { width: 100%; min-width: 0; margin-inline: auto; max-width: 1240px; }
 .hero-container {
@@ -697,7 +711,7 @@ html.landing-viewport {
   .brand-mark { font-size: 15px; gap: 8px; img { width: 26px; height: 26px; } }
   .landing-tools { gap: 8px; }
   .section-links, .landing-page .enter-btn, .page-indicators { display: none; }
-  .fullpage-section { padding-inline: max(24px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-right)); }
+  .section-hero, .map-stage, .section-plans { padding-inline: max(24px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-right)); }
   .section-hero {
     align-items: start;
     padding-top: calc(clamp(102px, 18svh, 200px) + env(safe-area-inset-top));
@@ -720,7 +734,7 @@ html.landing-viewport {
   .landing-text { margin: 22px auto 28px; font-size: 16px; line-height: 1.5; }
   .hero-actions { justify-content: center; gap: 18px; }
   .landing-page :is(.primary-btn,.secondary-btn) { font-size: 14px; gap: 8px; min-height: 46px; }
-  .section-map, .section-plans { padding-block: calc(52px + env(safe-area-inset-top)) calc(52px + env(safe-area-inset-bottom)); }
+  .map-stage, .section-plans { padding-block: calc(52px + env(safe-area-inset-top)) calc(52px + env(safe-area-inset-bottom)); }
   .intro-subtitle { font-size: 14px; margin: 12px 0 24px; }
   .plan-controls {
     display: flex;

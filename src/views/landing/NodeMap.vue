@@ -383,7 +383,7 @@ onUnmounted(() => {
   --origin: 1;
   --routes: 1;
   --cities: 1;
-  animation: approach auto linear both, dock auto linear both;
+  animation: approach auto linear both;
   animation-timeline: scroll(root block);
   animation-range: var(--flight-start) var(--flight-end);
 }
@@ -413,14 +413,6 @@ onUnmounted(() => {
     animation-timing-function: cubic-bezier(.333333, 0, .666667, 1);
   }
   97%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-}
-@keyframes dock {
-  from { translate: 0 calc(-.95 * var(--flight-height)); }
-  90% {
-    translate: 0 calc(-.05 * var(--flight-height));
-    animation-timing-function: cubic-bezier(.333333, .666667, .666667, 1);
-  }
-  to { translate: 0 0; }
 }
 .planet {
   width: 100%;
@@ -551,7 +543,10 @@ onUnmounted(() => {
 @media (prefers-reduced-motion: no-preference) {
   .origin { opacity: var(--origin, 0); }
   .atlas .pin { opacity: var(--cities, 0); }
-  .regions { opacity: var(--cities, var(--network-copy, 0)); }
+  .regions, .reset-view {
+    opacity: var(--list-opacity, 0);
+    pointer-events: var(--list-events, none);
+  }
   .arc {
     stroke-dasharray: 100;
     stroke-dashoffset: clamp(0, calc(100 - var(--routes, 0) * 135 + var(--order) * 35), 100);
@@ -571,7 +566,6 @@ onUnmounted(() => {
 @keyframes reveal { from { opacity: 0; translate: 0 4px; } }
 @media (max-width: 900px) {
   .atlas { grid-template-columns: 100%; grid-template-rows: auto auto auto; text-align: center; }
-  .network-heading { translate: 0 var(--heading-shift, 0px); }
   .viewport { grid-area: 2 / 1; margin: 12px auto 24px; max-width: 560px; }
   .world { width: min(88%, 44svh); }
   .stats {
