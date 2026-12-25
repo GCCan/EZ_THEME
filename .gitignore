@@ -23,6 +23,7 @@ Thumbs.db
 # 忽略 IDE 临时文件（如 WebStorm/JetBrains 系）
 .idea/
 dist.zip
+orbit.zip
 ez-theme.zip
 
 # 本地嵌套检出目录，不作为子模块提交

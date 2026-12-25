@@ -1,328 +1,122 @@
-# EZ THEME
-EZ THEME: A theme for V2Board / wyxBoard / XBoard
+# Orbit
 
-TAG: V2B 主题 \ V2B 开源主题 \ XB 主题 \ 主题 \ 面板美化包 \ V2Board 主题
+Orbit 是一套基于 Vue 3、Vite 和 Pinia 的面板用户端主题。默认对接 XBoard，提供 V2Board 和 Xiao-V2board 的接口适配选项。仓库只包含前端，登录、订阅、下单和支付等功能需要配套的面板后端。
 
-点个 Star 呗大佬们
+Orbit 是主题名，当前演示品牌为 **Honkai Alliance**。本项目基于 [EZ THEME](https://github.com/EZTHEME/EZ_THEME) 开发，感谢原作者与上游贡献者。
 
-主题预览: https://t.me/Star_shipx/251
+## 快速开始
 
-接主题定制！定制价格 500U 起，可选择开发语言 VUE / REACT, JS / TS
-
-定制案例：https://t.me/Star_shipx/293
-
-可以定制注册购买功能
-
-# V2Board User 前端项目
-
-一个美观、现代的V2Board管理后台前端项目，基于Vue 3开发。
-
-## 特性
-
--  美观的UI设计，简约高端
--  支持亮色/暗色主题切换
--  内置国际化支持（中文/英文）
--  响应式设计，适配各种设备
--  完善的登录认证系统
--  模块化的代码结构，易于维护
-
-## 社区与联系
-
-👥 **公开群组**： [https://t.me/next_design_group](https://t.me/next_design_group)  
-💬 **联系我**： [https://t.me/Cyou6](https://t.me/Cyou6)
-
-
-## 项目结构
-
-```
-src/
-├── api/                # API接口
-├── assets/             # 静态资源
-│   └── styles/         # 样式文件
-│       ├── base/       # 基础样式
-│       ├── components/ # 组件样式
-│       └── layouts/    # 布局样式
-├── components/         # 公共组件
-├── composables/        # 组合式API
-├── i18n/               # 国际化
-│   └── locales/        # 语言包
-├── router/             # 路由配置
-├── store/              # Vuex存储
-├── utils/              # 工具函数
-└── views/              # 页面视图
-```
-
-## 开始使用
-
-### 安装依赖
+准备 Node.js 和 npm。仓库未固定 Node.js 版本，本次验证使用 Node.js 26 和 npm 11。
 
 ```bash
 npm install
 ```
 
-### 开发环境运行
+**启动前先修改 [src/config/index.js](src/config/index.js)。** 仓库预设了现有站点的 API、域名和品牌。请先换成自己的配置，再输入账号或测试订单。
+
+以下示例适用于前端和 API 分开部署的 XBoard 站点。在原配置中修改对应字段，保留其余设置。
+
+```js
+PANEL_TYPE: 'Xboard',
+API_CONFIG: {
+  urlMode: 'static',
+  staticBaseUrl: ['https://api.example.com/api/v1'],
+  showCheckBackend: true,
+  autoConfig: {
+    useSameProtocol: true,
+    appendApiPath: true,
+    apiPath: '/api/v1'
+  }
+},
+AUTHORIZED_DOMAINS: ['localhost', '127.0.0.1', 'portal.example.com'],
+```
+
+- **前后端同源**时，可将 `urlMode` 改为 `'auto'`。按上例配置，前端会用当前协议、主机和端口拼接 `/api/v1`。本地 Vite 没有配置 API 代理，开发时通常使用 `'static'`。
+- **前后端跨域**时，在后端允许实际的前端来源，包括开发环境的端口。
+- **域名检查**默认开启，按 `window.location.hostname` 精确匹配。白名单填写前端主机名或 IP，不带协议、端口或路径。仓库默认包含 `localhost`，未包含 `127.0.0.1`。用手机访问开发机时，也要加入开发机的局域网 IP。
 
 ```bash
 npm run dev
 ```
 
-### 生产环境构建
+打开 [http://localhost:5173/](http://localhost:5173/)，实际端口以终端输出为准。`npm run serve` 同样启动 Vite 开发服务器。开发服务器默认监听 `0.0.0.0`。
+
+## 页面与功能
+
+项目使用 Hash 路由。默认从 `#/` 进入落地页，关闭 `DEFAULT_CONFIG.enableLandingPage` 后默认进入登录页。部分入口取决于登录状态、站点配置和后端能力。
+
+| 页面 | 路由 | 功能 |
+| --- | --- | --- |
+| 落地页 | `#/landing` | 日出地球、全球节点地图、访客套餐展示 |
+| 账号 | `#/login`、`#/register`、`#/forgot-password` | 登录、注册、找回密码 |
+| 用户中心 | `#/dashboard`、`#/profile` | 订阅信息、个人设置 |
+| 购买与支付 | `#/shop`、`#/order-confirm`、`#/payment`、`#/orders` | 选择套餐、确认订单、支付状态检查、订单记录 |
+| 网络与用量 | `#/nodes`、`#/trafficlog` | 节点列表、流量记录 |
+| 支持与账户服务 | `#/docs`、`#/tickets`、`#/invite`、`#/wallet/deposit` | 使用文档、工单、邀请、钱包充值 |
+
+### 落地页的数据从哪里来
+
+下表中的接口路径相对于 `API_CONFIG` 配置的基础地址。
+
+| 内容 | 数据来源与更新方式 |
+| --- | --- |
+| 访客地图 | 默认使用 [nodeRegions.js](src/views/landing/composables/nodeRegions.js) 中的 14 座城市、25 条线路。上海和深圳是两个示意入口。线路数量来自静态清单，距离为城市间大圆距离，不代表实测延迟或在线状态。 |
+| 已登录地图 | 在有登录令牌时请求 `GET /user/server/fetch`，按可识别的地区汇总节点。地图可见时约每 60 秒刷新一次，切到后台或地图离开视口时暂停定时刷新。 |
+| 访客套餐 | 先显示 [landingPlansSnapshot.json](src/views/landing/composables/landingPlansSnapshot.json) 中的快照，再用 `GET /guest/plan/fetch` 的结果替换。请求失败时保留快照并显示重试入口。 |
+
+**换站部署时请同步更新套餐快照和访客地图。** 如果暂时没有自己的套餐快照，可将快照文件内容改为 `[]`，避免接口加载期间或请求失败时展示旧价格。访客点击落地页购买按钮会进入登录流程。
+
+地球支持拖动、选择城市和切换入口。移动端可横向旋转地球、纵向滚动页面。WebGL 不可用时显示静态地球，仍可使用城市列表。页面也会响应系统的“减少动态效果”设置。
+
+## 常用配置
+
+站点配置集中在 [src/config/index.js](src/config/index.js)。修改配置对象中的字段即可，保留 `window.EZ_CONFIG` 这个运行时接口名。
+
+| 配置项 | 用途 |
+| --- | --- |
+| `PANEL_TYPE` | 可选 `'Xboard'`、`'V2board'`、`'Xiao-V2board'`，注意大小写 |
+| `SITE_CONFIG` | `siteName`、`siteDescription`、`copyright`、`showLogo` 和各语言的 `landingText` |
+| `SITE_CONFIG.nodeRegions` | 访客地图覆盖范围，例如 `['HKG', 'TYO', 'LAX']`。空数组使用默认清单 |
+| `SITE_CONFIG.customLandingPage` | 自定义落地页相对于 `public/` 的路径，留空使用内置页面 |
+| `DEFAULT_CONFIG` | 默认语言、主题、主色和落地页开关。内置落地页固定使用深色 |
+| `AUTH_LAYOUT_CONFIG.layoutType` | `'center'` 居中布局，或 `'split'` 左右分栏布局 |
+| `AUTH_CONFIG`、`CAPTCHA_CONFIG` | 账号表单、验证码提示和人机验证 |
+| `SHOP_CONFIG`、`ORDER_CONFIG`、`PAYMENT_CONFIG` | 套餐、订单与支付。默认开启支付状态自动检查，间隔 5000 毫秒，最多 60 次 |
+| `SECURITY_CONFIG.enableFrontendDomainCheck`、`AUTHORIZED_DOMAINS` | 前端域名检查开关与允许访问的主机名列表 |
+| `CUSTOMER_SERVICE_CONFIG`、`NAVIGATION_CONFIG` | 客服与导航入口 |
+
+更换品牌时，还要修改 [index.html](index.html) 的初始 `<title>`，替换 [public/images/logo.png](public/images/logo.png)。界面版本号由 [package.json](package.json) 的 `version` 注入，落地页隐藏版本号。
+
+语言文件位于 [src/i18n/locales](src/i18n/locales)，登录和落地页的独立文案位于 [auth](src/i18n/locales/auth)，地图文案位于 [nodeMap.js](src/i18n/nodeMap.js)。当前提供简体中文、繁体中文、英语、日语、韩语、越南语、俄语和波斯语。
+
+## 测试与部署
 
 ```bash
+npm test
 npm run build
 ```
 
-## 自定义配置
+`npm test` 运行 [Vitest 测试](tests)，覆盖地球投影、节点刷新、套餐展示与翻译、支付状态和 404 页面等逻辑。上线前还需用目标面板验证登录、套餐价格、下单和支付回跳。
 
-### 主题配置
+构建方式由 [.env.production](.env.production) 和 [vite.config.js](vite.config.js) 控制。
 
-主题颜色、API和其他配置可以在 `src/config` 下文件中修改。
+| 变量 | 默认值 | 作用 |
+| --- | --- | --- |
+| `VUE_APP_CONFIGJS` | `true` | 生成独立的运行时配置脚本。关闭后配置随应用打包，修改配置需要重新构建 |
+| `VUE_APP_OBFUSCATION` | `false` | 混淆独立配置脚本，仅在生成该文件时生效 |
+| `VUE_APP_DEBUGGING` | `false` | 设为 `true` 时生产环境启用反调试功能 |
 
-## 浏览器支持
+1. 构建后检查 `dist/index.html`、`dist/static/` 和 `dist/images/`。默认还会在 `dist/` 根目录生成一个随机文件名的 JavaScript 配置脚本，文件名见构建日志或生成的 HTML。
+2. 将 **整个 `dist/` 的内容** 同步到静态站点根目录。确保 HTML 和它引用的配置脚本来自同一次构建。不要只上传 `static/`。
+3. 打开站点，确认配置脚本加载成功、站点名称正确、接口指向自己的面板。独立配置模式下可以直接更新已部署的配置脚本，记得同步修改源码配置，以免下次发布覆盖。
 
-- Chrome
-- Firefox
-- Safari
-- Edge
-- 其他现代浏览器
+前端配置会随站点发送给浏览器。不要在其中放入管理员令牌、支付私钥或后端凭据。
 
+### 常见问题
 
-## Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=EZTHEME/EZ_THEME&type=date&legend=top-left)](https://www.star-history.com/#EZTHEME/EZ_THEME&type=date&legend=top-left)
-
-
-## 域名授权保护概述
-
-项目中实现了严格的域名授权检测机制，确保只有授权的域名才能正常访问前端应用。未授权域名访问时会导致页面"卡死"，有效防止未经许可的网站托管您的前端代码。
-
-## 核心文件及功能
-
-### 1. 域名白名单配置
-**文件路径:** `src/utils/baseConfig.js`
-
-这个文件包含了授权域名的白名单列表：
-
-```javascript
-// 授权的前端域名列表
-export const AUTHORIZED_DOMAINS = [
-  'localhost',
-  '127.0.0.1',
-  // 在此处添加您授权的其他域名
-];
-```
-
-这里您可以添加所有被授权访问您应用的域名。默认已包含本地开发常用的`localhost`和`127.0.0.1`
-
-### 2. 安全功能配置
-**文件路径:** `src/utils/baseConfig.js`
-
-从现在开始，您可以使用安全配置选项来轻松启用或禁用各种安全功能，而无需删除代码：
-
-```javascript
-/**
- * 安全配置选项
- * 可以通过这些选项轻松启用或禁用各种安全功能
- */
-export const SECURITY_CONFIG = {
-  // 是否启用前端域名验证（前端域名检查，防止未授权域名访问）
-  enableFrontendDomainCheck: true,
-  
-  // 是否启用API域名验证（API域名检查，防止接口被盗用）
-  enableApiDomainCheck: true,
-  
-  // 是否启用反调试功能（阻止开发者工具和F12调试）
-  enableAntiDebugging: true
-};
-```
-
-如果您不想使用某项安全功能，只需将对应的选项设置为`false`即可，无需删除代码。
-
-### 3. 域名检测逻辑
-**文件路径:** `src/utils/domainChecker.js`
-
-这个文件包含两个关键函数：
-
-#### 检查域名是否授权
-```javascript
-export const isDomainAuthorized = () => {
-  const currentDomain = window.location.hostname;
-  return AUTHORIZED_DOMAINS.includes(currentDomain);
-};
-```
-该函数获取当前访问的域名，并检查它是否在授权列表中。
-
-#### 处理未授权域名
-```javascript
-export const handleUnauthorizedDomain = () => {
-  if (!isDomainAuthorized()) {
-    console.clear(); // 清除控制台
-    
-    // 阻止页面继续加载和交互，实现"卡死"效果
-    const blockUI = () => {
-      // 创建一个覆盖整个页面的元素
-      const blocker = document.createElement('div');
-      blocker.style.position = 'fixed';
-      blocker.style.top = '0';
-      blocker.style.left = '0';
-      blocker.style.width = '100%';
-      blocker.style.height = '100%';
-      blocker.style.backgroundColor = '#ffffff';
-      blocker.style.zIndex = '999999';
-      document.body.appendChild(blocker);
-      
-      // 阻止所有用户交互
-      document.body.style.overflow = 'hidden';
-      
-      // 禁用所有事件
-      const disableEvents = (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        return false;
-      };
-      
-      // 捕获所有事件
-      ['click', 'contextmenu', 'mousedown', 'mouseup', 'touchstart', 
-       'touchend', 'keydown', 'keyup', 'keypress', 'scroll', 'wheel'].forEach(eventType => {
-        document.addEventListener(eventType, disableEvents, { capture: true });
-      });
-      
-      // 无限循环消耗资源，造成"卡死"效果
-      const startLoop = () => {
-        let arr = [];
-        while (true) {
-          arr.push(new Array(10000).fill('x').join(''));
-          if (arr.length > 1000) arr = [];
-        }
-      };
-      
-      // 启动资源消耗循环
-      setTimeout(startLoop, 500);
-    };
-    
-    // 执行阻塞
-    blockUI();
-    
-    return false;
-  }
-  
-  return true;
-};
-```
-
-这个函数是核心防护逻辑：
-- 如果域名未授权，会执行以下操作：
-  1. 清除控制台内容
-  2. 创建一个全屏白色遮罩，阻止用户看到任何内容
-  3. 禁用所有用户交互和事件（点击、滚动、触摸等）
-  4. 启动一个无限循环，消耗系统资源，导致页面"卡死"
-  5. 实际上形成了一种"白屏死锁"状态
-
-### 4. 应用初始化时的域名检测
-**文件路径:** `src/main.js`
-
-在应用初始化的早期阶段执行域名检测：
-
-```javascript
-// 导入域名检查工具
-import { handleUnauthorizedDomain } from './utils/domainChecker';
-import { SECURITY_CONFIG } from './utils/baseConfig';
-
-// 检查域名授权状态
-// 如果域名未授权，将导致页面无法正常加载
-// 注意：可以在 baseConfig.js 中设置 SECURITY_CONFIG.enableFrontendDomainCheck = false 来禁用此功能
-if (!handleUnauthorizedDomain()) {
-  // 未授权域名将在handleUnauthorizedDomain内部处理
-  throw new Error('Unauthorized domain');
-}
-```
-
-这段代码确保在应用其他部分初始化之前就完成域名检测，如果域名未授权，立即触发防护措施。
-
-## 工作原理
-
-1. 当用户访问您的网站时，`main.js`作为入口点最先执行
-2. 首先检查`SECURITY_CONFIG.enableFrontendDomainCheck`是否启用
-3. 如果启用了域名检查，它会调用`handleUnauthorizedDomain()`检查当前域名
-4. `handleUnauthorizedDomain()`函数通过`isDomainAuthorized()`检查当前域名是否在白名单中
-5. 如果域名未授权，执行`blockUI()`函数：
-   - 创建白色全屏遮罩
-   - 禁用所有用户交互
-   - 启动资源消耗循环
-   - 页面完全"卡死"
-6. 如果域名授权，应用继续正常初始化和运行
-
-## 如何配置安全功能
-
-### 方式一: 使用配置选项（推荐）
-
-1. 编辑`src/utils/baseConfig.js`文件
-2. 修改`SECURITY_CONFIG`对象中的选项：
-   ```javascript
-   export const SECURITY_CONFIG = {
-     // 设置为false可禁用前端域名验证
-     enableFrontendDomainCheck: false,
-     
-     // 设置为false可禁用API域名验证
-     enableApiDomainCheck: false,
-     
-     // 设置为false可禁用反调试功能
-     enableAntiDebugging: false
-   };
-   ```
-3. 保存文件并重新构建应用
-
-### 方式二: 添加或修改授权域名
-
-1. 编辑`src/utils/baseConfig.js`文件
-2. 在`AUTHORIZED_DOMAINS`数组中添加您授权的所有域名
-3. 保存文件并重新构建应用
-4. 未列入的域名将无法正常访问您的应用
-
-## 注意事项
-
-1. 务必将您的开发域名（如`localhost`、`127.0.0.1`）保留在授权列表中，否则开发时将无法访问应用
-2. 如需在多个域名下部署同一应用，请将所有这些域名添加到白名单
-3. 域名检测是基于`window.location.hostname`，不包含协议（http/https）和端口号
-4. 此保护机制与代码混淆和反调试措施协同工作，共同提供多层次的前端安全保护
-
-## 安全考量
-
-此域名授权检测机制是前端安全的重要组成部分，但请记住：
-- 它主要目的是阻止简单的前端代码复制和未授权托管
-- 对于确实关键的业务逻辑，应当放在后端处理
-- 如您的应用包含敏感数据或功能，建议实施更全面的安全措施
-
-
-1.如果不需要加密功能，需要删除的代码：
-删除webpack-obfuscator依赖:
-   npm uninstall javascript-obfuscator webpack-obfuscator
-
-2.修改vue.config.js:
-删除下面两行导入语句:
-     const JavaScriptObfuscator = require('javascript-obfuscator');
-     const WebpackObfuscator = require('webpack-obfuscator');
-
-删除或注释掉整个WebpackObfuscator插件配置块(包含在if (process.env.NODE_ENV === 'production') 条件内的配置)
-
-3.删除域名检测文件:
-删除整个 src/utils/domainChecker.js 文件
-
-4.删除反调试文件:
-删除整个 src/utils/antiDebug.js 文件
-
-5.从baseConfig.js中删除授权域名列表:
-删除 AUTHORIZED_DOMAINS 常量定义
-
-6.修改main.js:
-删除这些导入语句:
-     import { handleUnauthorizedDomain } from './utils/domainChecker';
-     import { initAntiDebug } from './utils/antiDebug';
-删除域名检测和反调试初始化代码:
-     if (!handleUnauthorizedDomain()) {
-       throw new Error('Unauthorized domain');
-     }
-     
-     initAntiDebug();
-
-通过上述删除操作，您将移除所有与代码加密、域名检测和反调试相关的功能，恢复到原始的未加密状态。应用将在任何域名上正常运行，且不会阻止开发者工具的使用。
+| 现象 | 优先检查 |
+| --- | --- |
+| 页面空白或无法操作 | 核对当前主机名与 `AUTHORIZED_DOMAINS`，再检查 HTML 引用的配置脚本是否返回有效 JavaScript |
+| 请求发往前端的 5173 端口 | 检查是否启用了 `auto`。后端独立运行时改用 `static` 并配置完整的 API 基础地址 |
+| 访客看到旧套餐或错误价格 | 检查公开套餐接口、跨域配置和本地快照 |
+| 更新后仍显示旧配置 | 核对当前 HTML 引用的随机脚本文件名，并检查浏览器或 CDN 缓存 |

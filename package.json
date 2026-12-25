@@ -1,5 +1,5 @@
 {
-  "name": "ez-theme",
+  "name": "orbit",
   "version": "v6.1.0",
   "private": true,
   "scripts": {
@@ -11,7 +11,7 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
+  "description": "Orbit — a Vue 3 theme for XBoard, V2Board and wyxBoard",
   "dependencies": {
     "@originjs/crypto-js-wasm": "^1.1.1",
     "@tabler/icons-vue": "^3.30.0",
