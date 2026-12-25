@@ -198,9 +198,9 @@ export const CUSTOM_HEADERS_CONFIG = mergeDeep(DEFAULT_CUSTOM_HEADERS_CONFIG, ge
 
 // 网站名称配置
 const DEFAULT_SITE_CONFIG = {
-    siteName: 'Honkai Alliance',
-    siteDescription: 'Honkai Alliance UI',
-    copyright: `© ${new Date().getFullYear()} Honkai Alliance. All Rights Reserved.`,
+    siteName: 'Orbit',
+    siteDescription: 'Orbit UI',
+    copyright: `© ${new Date().getFullYear()} Orbit. All Rights Reserved.`,
 
     // 是否显示标题中的网站Logo (true=显示, false=隐藏)
     showLogo: true,

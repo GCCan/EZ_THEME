@@ -1,8 +1,8 @@
 # Orbit
 
-Orbit 是一套基于 Vue 3、Vite 和 Pinia 的面板用户端主题。默认对接 XBoard，提供 V2Board 和 Xiao-V2board 的接口适配选项。仓库只包含前端，登录、订阅、下单和支付等功能需要配套的面板后端。
+Orbit 是一套基于 Vue 3、Vite 和 Pinia 的面板用户端主题。默认对接 XBoard，提供 V2Board 和 Xiao-V2board 的接口适配选项。仓库提供前端和可选的 Cloudflare Pages 同域代理，登录、订阅、下单和支付等功能需要配套的面板后端。
 
-Orbit 是主题名，当前演示品牌为 **Honkai Alliance**。本项目基于 [EZ THEME](https://github.com/EZTHEME/EZ_THEME) 开发，感谢原作者与上游贡献者。
+本项目基于 [EZ THEME](https://github.com/EZTHEME/EZ_THEME) 开发，感谢原作者与上游贡献者。
 
 ## 快速开始
 
@@ -12,7 +12,7 @@ Orbit 是主题名，当前演示品牌为 **Honkai Alliance**。本项目基于
 npm install
 ```
 
-**启动前先修改 [src/config/index.js](src/config/index.js)。** 仓库预设了现有站点的 API、域名和品牌。请先换成自己的配置，再输入账号或测试订单。
+默认品牌为 Orbit，API 使用当前站点的 `/api/v1`。部署到 Cloudflare Pages 时可以直接使用下方的生产环境变量。其他部署方式请先修改 [src/config/index.js](src/config/index.js)。
 
 以下示例适用于前端和 API 分开部署的 XBoard 站点。在原配置中修改对应字段，保留其余设置。
 
@@ -31,9 +31,9 @@ API_CONFIG: {
 AUTHORIZED_DOMAINS: ['localhost', '127.0.0.1', 'portal.example.com'],
 ```
 
-- **前后端同源**时，可将 `urlMode` 改为 `'auto'`。按上例配置，前端会用当前协议、主机和端口拼接 `/api/v1`。本地 Vite 没有配置 API 代理，开发时通常使用 `'static'`。
+- **前后端同源**时，保留默认的 `urlMode: 'auto'`。按上例配置，前端会用当前协议、主机和端口拼接 `/api/v1`。本地 Vite 没有配置 API 代理，开发时通常使用 `'static'`。
 - **前后端跨域**时，在后端允许实际的前端来源，包括开发环境的端口。
-- **域名检查**默认开启，按 `window.location.hostname` 精确匹配。白名单填写前端主机名或 IP，不带协议、端口或路径。仓库默认包含 `localhost`，未包含 `127.0.0.1`。用手机访问开发机时，也要加入开发机的局域网 IP。
+- **域名检查**默认开启，按 `window.location.hostname` 精确匹配。白名单填写前端主机名或 IP，不带协议、端口或路径。仓库默认包含 `localhost` 和 `127.0.0.1`。用手机访问开发机时，也要加入开发机的局域网 IP。
 
 ```bash
 npm run dev
@@ -88,6 +88,20 @@ npm run dev
 更换品牌时，还要修改 [index.html](index.html) 的初始 `<title>`，替换 [public/images/logo.png](public/images/logo.png)。界面版本号由 [package.json](package.json) 的 `version` 注入，落地页隐藏版本号。
 
 语言文件位于 [src/i18n/locales](src/i18n/locales)，登录和落地页的独立文案位于 [auth](src/i18n/locales/auth)，地图文案位于 [nodeMap.js](src/i18n/nodeMap.js)。当前提供简体中文、繁体中文、英语、日语、韩语、越南语、俄语和波斯语。
+
+## Cloudflare Pages 同域代理
+
+使用 Git 集成从仓库根目录构建，命令为 `npm run build`，输出目录为 `dist`。在 Pages 的 Settings → Variables and secrets 中配置 Production 环境，保存后重新部署。
+
+| 变量 | 类型 | 示例 |
+| --- | --- | --- |
+| `ORBIT_API_ORIGIN` | Secret | `https://panel.example.com`，仅填写 HTTPS 源站，不含路径 |
+| `VITE_SITE_NAME` | Text | `Example Portal` |
+| `VITE_SITE_DOMAINS` | Text | `portal.example.com,example.pages.dev`，替换默认白名单 |
+
+保留 `urlMode: 'auto'` 并关闭加密中间件。浏览器向当前域名请求 `/api/v1`，Pages Function 转发 `guest`、`passport` 和 `user` 下的 GET 和 POST 请求。代理使用 Authorization 鉴权，仅接受 JSON 和空的 204 响应，不转发 Cookie、重定向或管理接口。仅上传静态文件时需自行提供同域代理。
+
+不要给上游地址加 `VITE_` 前缀。前端变量公开可读，白名单仅控制页面展示。后端仍需独立鉴权，并检查订阅链接、支付链接和错误信息中是否包含源站地址。预览环境应配置独立测试源站，未设置上游时代理返回 503。
 
 ## 测试与部署
 

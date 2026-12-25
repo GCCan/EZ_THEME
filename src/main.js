@@ -14,6 +14,19 @@ const enableAntiDebugging = env.VUE_APP_DEBUGGING == "true";
       }
     }
     
+    // Only public branding and allowed frontend hosts belong in the bundle.
+    const siteName = import.meta.env.VITE_SITE_NAME?.trim();
+    if (siteName) {
+      document.title = siteName;
+      Object.assign(window.EZ_CONFIG.SITE_CONFIG, {
+        siteName,
+        siteDescription: siteName + ' UI',
+        copyright: `© ${new Date().getFullYear()} ${siteName}. All Rights Reserved.`
+      });
+    }
+    const domains = import.meta.env.VITE_SITE_DOMAINS?.split(',').map(host => host.trim()).filter(Boolean);
+    if (domains?.length) window.EZ_CONFIG.AUTHORIZED_DOMAINS = domains;
+
     // 反調試邏輯
     if (isProd && enableAntiDebugging) {
       disableDevtool()

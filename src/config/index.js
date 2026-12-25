@@ -20,7 +20,7 @@ export const config  = {
     // 2. 自动获取: 从当前域名自动生成API基础URL
     API_CONFIG: {
         // API URL获取方式: 'static'=使用静态URL, 'auto'=自动从当前域名获取
-        urlMode: 'static',
+        urlMode: 'auto',
       
         // 是否展示后端联通性检测
         showCheckBackend: true,
@@ -28,9 +28,7 @@ export const config  = {
         // 静态URL模式下的基础URL (urlMode = 'static'时使用)
         // 支持字符串形式(单个API地址)或数组形式(多个备选API地址)
         // 多个地址时，会按顺序检测可用性，并使用第一个可用的地址
-        staticBaseUrl: [
-            'https://api.example.com/api/v1',
-        ],
+        staticBaseUrl: [],
       
         // 自动获取模式配置 (urlMode = 'auto'时使用)
         autoConfig: {
@@ -64,10 +62,10 @@ export const config  = {
 
     // ====================  网站基础配置  ====================
     SITE_CONFIG: {
-        siteName: 'Honkai Alliance',
-        siteDescription: 'Honkai Alliance UI',
+        siteName: 'Orbit',
+        siteDescription: 'Orbit UI',
         // copyright会自动使用当前年份
-        copyright: `© ${new Date().getFullYear()} Honkai Alliance. All Rights Reserved.`,
+        copyright: `© ${new Date().getFullYear()} Orbit. All Rights Reserved.`,
 
         // 是否显示标题中的网站Logo (true=显示, false=隐藏)
         showLogo: true,
@@ -351,13 +349,7 @@ export const config  = {
     },
 
     // 授权的前端域名列表 (新增)
-    AUTHORIZED_DOMAINS: [
-        "ss.example.org",
-        "portal.example.com",
-        "pages.example.org",
-        "localhost",
-        "127.0.0.1"
-    ],
+    AUTHORIZED_DOMAINS: ['localhost', '127.0.0.1'],
 
     // 验证码配置
     CAPTCHA_CONFIG: {

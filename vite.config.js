@@ -26,11 +26,11 @@ const createRuntimeConfigPlugin = ({ enableConfigJS, enableObfuscation, extraScr
 
     return html.replace('<!--EZ_CONFIG_SCRIPT-->', `<script src="./${extraScriptFileName}"></script>`);
   },
-  closeBundle() {
+  writeBundle(options) {
     if (!enableConfigJS) return;
 
     const configPath = path.resolve(__dirname, 'src/config/index.js');
-    const distPath = path.resolve(__dirname, 'dist', extraScriptFileName);
+    const distPath = path.resolve(options.dir, extraScriptFileName);
 
     try {
       let content = fs.readFileSync(configPath, 'utf-8');
@@ -55,7 +55,7 @@ const createRuntimeConfigPlugin = ({ enableConfigJS, enableObfuscation, extraScr
       fs.writeFileSync(distPath, content, 'utf-8');
       console.log(`生成獨立設定檔: ${extraScriptFileName}`);
     } catch (err) {
-      console.warn('生成獨立設定檔失敗:', err);
+      this.error(err);
     }
   }
 });
