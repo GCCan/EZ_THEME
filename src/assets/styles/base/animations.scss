@@ -4,6 +4,19 @@
 
 @use "./variables.scss" as *;
 
+:root {
+  --motion-quick: 150ms;
+  --motion-settle: 260ms;
+  --ease-out: cubic-bezier(.22, .72, .22, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-quick: 0ms;
+    --motion-settle: 0ms;
+  }
+}
+
 /* 页面过渡动画辅助类 */
 .page-transitioning {
   overflow: hidden;
@@ -12,7 +25,7 @@
 /* 全局过渡动画 */
 .slide-fade-enter-active,
 .slide-fade-leave-active {
-  transition: opacity 0.4s ease;
+  transition: opacity var(--motion-settle) var(--ease-out);
 }
 
 .slide-fade-enter-from,
@@ -23,7 +36,7 @@
 /* 内容块过渡动画 */
 .content-fade-enter-active,
 .content-fade-leave-active {
-  transition: opacity 0.3s;
+  transition: opacity var(--motion-settle) var(--ease-out);
 }
 
 .content-fade-enter-from,

@@ -1,18 +1,18 @@
 // Shared only by the centered login, registration and password recovery views.
-html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
+html:has(.access-page), body:has(.access-page) { background-color: #050608; }
 
 .access-page {
-  --ink: #f6f8ff;
-  --muted: #b4c4df;
-  --accent: #92eafa;
-  --line: #bfd2ff36;
-  --glass: linear-gradient(165deg, #e1eeff12, #c1d6ff04);
+  --ink: #f5f5f7;
+  --muted: #adb2bc;
+  --accent: #b4d2ef;
+  --line: #ffffff24;
+  --glass: #ffffff08;
   --sky-stars: #d2e9ff;
   color-scheme: dark;
   color: var(--ink);
   position: relative;
   isolation: isolate;
-  background: #080e21;
+  background: #050608;
   min-height: 100vh;
   min-height: 100svh;
   display: flex;
@@ -28,35 +28,19 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     z-index: -1;
     overflow: hidden;
     pointer-events: none;
-    background: radial-gradient(ellipse at 85% 15%, #15284d80, transparent 56%);
-    .access-stars { position: absolute; inset: 0; fill: var(--sky-stars); opacity: .75; }
     .access-earth {
       position: absolute;
-      width: max(106vw, 940px);
-      aspect-ratio: 1;
-      top: 32%;
+      width: max(110vw, 940px);
+      top: 30%;
       left: 49%;
-      transform: translate(-50%, -6%);
-      opacity: .9;
-    }
-    .orbits, .access-routes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-    .access-routes { opacity: .72; }
-    .route-light { display: none; }
-    @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
-      .route-light {
-        display: block;
-        stroke: #c1f7ff;
-        stroke-width: .8;
-        stroke-linecap: round;
-        stroke-dasharray: 3 97;
-        animation: access-travel 13s linear infinite;
-      }
+      opacity: .85;
     }
     &::after {
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(transparent 50%, #080e214d 84%, #080e21);
+      background: linear-gradient(90deg, #050608 26%, transparent 68%),
+                  linear-gradient(transparent 60%, #050608);
     }
   }
   .access-bar {
@@ -95,20 +79,17 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     width: min(100%, 448px);
     min-width: 0;
     margin-block: auto;
-    border: 1px solid #bfd2ff24;
-    border-top-color: #def5ff47;
-    border-inline-start-color: #c1deff33;
-    border-radius: 26px;
-    padding: 34px 36px 28px;
-    background:
-      radial-gradient(ellipse at 0 0, #8acfff14, transparent 52%),
-      linear-gradient(145deg, #13233cec, #0d182ee6 50%, #0a1429f2);
-    box-shadow: inset 0 1px 0 #e4f8ff12, 0 20px 65px #02071552;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 32px;
+    background: #0d0f13f5;
   }
-  @media (min-width: 901px) and (hover: hover) {
+  @media (min-width: 901px) {
     .access-card {
-      -webkit-backdrop-filter: blur(16px);
-      backdrop-filter: blur(16px);
+      align-self: flex-start;
+      margin-left: clamp(24px, 12vw - 70px, 320px);
+      border: 0;
+      background: transparent;
     }
   }
   .auth-header {
@@ -139,39 +120,30 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     color: var(--muted);
     &:focus-within { color: var(--accent); }
   }
-  .input-icon {
-    transition: color .18s;
-    position: absolute;
-    inset-inline-start: 15px;
-    width: 19px;
-    height: 19px;
-    pointer-events: none;
-  }
   .form-control, .email-suffix {
-    background: #06112699;
+    background: #121418;
     color: var(--ink);
-    border: 1px solid #b4d2ff40;
-    border-radius: 13px;
+    border: 1px solid #ffffff29;
+    border-radius: 9px;
     font-size: 16px;
     min-height: 48px;
     padding: 10px 14px;
     box-shadow: none;
-    transition: border-color .18s, box-shadow .18s, background-color .18s;
-    &::placeholder { color: #9aacca; font-size: 14px; opacity: 1; }
+    transition: border-color var(--motion-quick), box-shadow var(--motion-quick), background-color var(--motion-quick);
+    &::placeholder { color: #969ca7; font-size: 14px; opacity: 1; }
     &:focus {
-      background-color: #09172c;
+      background-color: #181b20;
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px #74d9ff1c, 0 2px 20px #52b5ff14;
+      box-shadow: 0 0 0 3px #b4d2ef1a;
     }
     &:disabled { cursor: not-allowed; opacity: .74; }
   }
   .form-control {
     min-width: 0;
-    padding-inline-start: 44px;
     &:has(+ .password-toggle) { padding-inline-end: 48px; }
     &:-webkit-autofill {
       -webkit-text-fill-color: var(--ink);
-      box-shadow: inset 0 0 0 100px #10203a;
+      box-shadow: inset 0 0 0 100px #181b20;
     }
   }
   .password-toggle {
@@ -204,7 +176,7 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
       visibility: hidden;
       white-space: nowrap;
       font-size: 14px;
-      padding-inline: 46px 18px;
+      padding-inline: 17px;
     }
   }
   .email-suffix {
@@ -236,22 +208,22 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     svg { width: 19px; height: 19px; margin: 0; top: auto; flex: none; }
   }
   .btn-primary, .send-code-btn {
-    transition: background-color .18s, box-shadow .18s, transform .16s ease-out;
+    transition: background-color var(--motion-quick), box-shadow var(--motion-quick), scale var(--motion-quick) var(--ease-out);
     &:disabled { cursor: not-allowed; }
-    &:enabled:active { transform: scale(.985); transition-duration: .08s; }
+    &:enabled:active { scale: .98; transition-duration: .08s; }
   }
   .btn-primary {
     min-height: 50px;
-    border-radius: 28px;
-    background: linear-gradient(112deg, #f6fdff, #b9eaff);
-    color: #0a1b36;
+    border-radius: 9px;
+    background: #f5f5f7;
+    color: #090b0e;
     font-size: 16px;
     border: 0;
     .icon-right { transition: translate .2s ease; }
     @media (hover: hover) {
       &:enabled:hover:not(:active) .icon-right { translate: 3px 0; }
     }
-    &:disabled { background: #2a405d; color: #c4d2e9; opacity: 1; transform: none; }
+    &:disabled { background: #2b2e34; color: #c4d2e9; opacity: 1; transform: none; }
   }
   .send-code-btn {
     position: relative;
@@ -260,16 +232,16 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     max-width: 100%;
     padding: 6px 12px;
     font-size: 14px;
-    background: #173650;
-    border: 1px solid #86eaf652;
-    border-radius: 13px;
+    background: #1a2028;
+    border: 1px solid var(--line);
+    border-radius: 9px;
     color: var(--accent);
     overflow-wrap: anywhere;
     // Keep the input and button in place during the countdown.
     &.cooling > :not(.countdown) { visibility: hidden; }
     .countdown { position: absolute; inset: 0; display: grid; place-items: center; }
-    &:disabled { background: #18263e; border-color: var(--line); color: var(--muted); }
-    &:enabled:hover { background: #214761; }
+    &:disabled { background: #15181d; border-color: var(--line); color: var(--muted); }
+    &:enabled:hover { background: #263444; }
   }
   .auth-footer {
     margin-top: 22px;
@@ -325,7 +297,7 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     padding: 18px;
     max-height: 95svh;
     overflow: auto;
-    background: #101e37;
+    background: #121418;
   }
   .captcha-modal-header {
     display: flex;
@@ -335,7 +307,12 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     .close-btn { color: var(--ink); font-size: 24px; width: 40px; height: 40px; }
   }
 }
-@keyframes access-travel { to { stroke-dashoffset: -100; } }
+@media (max-width: 900px) {
+  .access-page .access-sky {
+    .access-earth { width: 164vw; left: -22%; top: 15%; }
+    &::after { background: linear-gradient(transparent 38%, #050608 92%); }
+  }
+}
 @keyframes access-spin { to { transform: rotate(360deg); } }
 @media (max-width: 576px) {
   .access-page {
@@ -343,12 +320,10 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
     .access-bar { top: calc(16px + env(safe-area-inset-top)); }
     .access-bar a { font-size: 15px; gap: 8px; }
     .access-bar img { width: 26px; height: 26px; }
-    .access-card { padding: 24px 20px 20px; border-radius: 22px; }
+    .access-card { padding: 24px 20px 20px; border-radius: 16px; }
     .auth-header { margin-bottom: 18px; }
     .auth-header .auth-title { font-size: 26px; }
-    .access-sky .access-earth { width: 160vw; left: 55%; top: 16%; }
-    .access-sky .access-routes { display: none; }
-    .input-with-button .icon-left, .email-prefix .input-icon, .verification-input .input-icon { display: none; }
+    .input-with-button .icon-left { display: none; }
     .email-prefix .form-control, .verification-input .form-control { padding-inline: 10px; }
     .verification-input::before { padding-inline: 13px; }
     .send-code-btn { padding-inline: 9px; }
@@ -358,6 +333,7 @@ html:has(.access-page), body:has(.access-page) { background-color: #080e21; }
 @media (prefers-reduced-motion: reduce) {
   .access-page .access-card :is(button, input, select, svg) {
     transition: none;
+    scale: none !important;
     transform: none;
     translate: none;
   }

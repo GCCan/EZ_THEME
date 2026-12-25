@@ -23,3 +23,10 @@ export const normalizeLandingPlans = (catalog) => {
     .filter(Boolean)
     .sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0));
 };
+
+// API order can change independently of the membership tier.
+export function planMetal(name = '') {
+  if (/\bgold\b|金卡/i.test(name)) return 'gold';
+  if (/\b(connect|black|titanium)\b|直连|直連|黑卡/i.test(name)) return 'titanium';
+  return 'silver';
+}

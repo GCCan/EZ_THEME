@@ -663,32 +663,24 @@ export default {
 
 
 .fade-enter-active,
-
 .fade-leave-active {
-
-  transition: opacity 0.3s ease, transform 0.3s ease;
-
+  transform-origin: top right;
+  transition: opacity var(--motion-quick), translate var(--motion-settle) var(--ease-out),
+              scale var(--motion-settle) var(--ease-out);
 }
-
-
 
 .fade-enter-from,
-
 .fade-leave-to {
-
   opacity: 0;
-
-  transform: translateY(-10px);
-
+  translate: 0 -5px;
+  scale: .98;
 }
-
-
 
 .flag-fade-enter-active,
 
 .flag-fade-leave-active {
 
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity var(--motion-quick), transform var(--motion-settle) var(--ease-out);
 
 }
 

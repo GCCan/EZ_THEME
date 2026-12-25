@@ -1,0 +1,258 @@
+// Orthographic globe. Sample the NASA Black Marble equirectangular map on
+// the sphere, keeping the sun and atmospheric scattering in camera space.
+const vertex = `
+attribute vec2 position;
+varying vec2 xy;
+void main() {
+  // Include the sky above the limb (130% canvas in OrbitalScene).
+  xy = 1.3 * vec2(position.x, -position.y);
+  gl_Position = vec4(position, 0., 1.);
+}`
+
+const fragment = `
+precision highp float;
+varying vec2 xy;
+uniform sampler2D night;
+uniform float longitude;
+uniform float seconds;
+uniform float drift;
+uniform vec4 atlas;
+uniform float flight;
+uniform sampler2D noiseMap;
+
+// Warp a tileable noise field in longitude/latitude so the cloud bands move
+// independently of the night lights and wrap at the international date line.
+float clouds(vec2 uv) {
+  vec2 p = uv * vec2(4.,1.4) + vec2(drift,0.);
+  vec2 warp = texture2D(noiseMap, p*.5).ra - .5;
+  p += .008 * warp;
+  float n = texture2D(noiseMap, p*.25).r * .42
+          + texture2D(noiseMap, p).a * .31
+          + texture2D(noiseMap, p*3.).r * .18
+          + texture2D(noiseMap, p*8.).a * .09;
+  return smoothstep(.52,.82,n);
+}
+
+vec3 globe(float r, float facing, float dawn, float unfold) {
+  float z = sqrt(max(0., 1. - r*r));
+  vec2 axis = mat2(.95534,-.29552,-.29552,-.95534) * xy;
+  float lon = atan(axis.x, z*.93233 - axis.y*.36162);
+  float lat = asin(clamp(axis.y*.93233 + z*.36162, -1., 1.));
+  vec2 uv = vec2(longitude + lon/6.283185, .5 - lat/3.141593);
+  uv.x = fract(uv.x);
+  vec3 surface = texture2D(night, uv).rgb;
+  float terrain = max(0., surface.b - .058) * 6.8;
+  float cities = pow(max(0., surface.r - .149), .64);
+  // Diffuse the strongest city lights into the surrounding haze.
+  vec2 d = vec2(.00065, .0013);
+  float glow = (texture2D(night, uv+d).r + texture2D(night, uv-d).r
+             + texture2D(night, uv+vec2(d.x,-d.y)).r
+             + texture2D(night, uv+vec2(-d.x,d.y)).r) * .25;
+  float daylight = max(0., facing - z*1.15);
+  float dusk = daylight*daylight*(1.-unfold);
+
+  vec3 color = vec3(.015,.037,.079);
+  color += vec3(.155,.211,.285) * terrain * (.39 + dawn*1.35*dusk);
+  color += vec3(1.55,.99,.52) * cities * (1. - dusk);
+  color += vec3(.68,.35,.09) * max(0., glow - .18);
+  float cloud = clouds(uv) * (1. - unfold) * smoothstep(.05,.19,uv.y);
+  color += cities * vec3(.12,.075,.03) * sin(uv.x*433. + uv.y*114. + drift*1880.);
+  color *= 1. - cloud*.23;
+  color += vec3(.53,.68,.88) * cloud * (.18 + .68*dusk*dawn);
+  color += vec3(1.,.72,.38) * cities * .55 * sin(flight*3.141593);
+  return color;
+}
+
+void main() {
+  float unfold = smoothstep(.31,.545,flight);
+  float r = length(xy);
+  float altitude = r - 1.;
+  if (altitude > .3 && unfold == 0.) discard;
+
+  // The sun crosses the limb along its normal. Light first spreads along
+  // the tangent, then the visible disc and lens bloom reach peak exposure.
+  vec2 normal = normalize(vec2(-.405,-.914));
+  float facing = max(0., dot(xy,normal) / max(.0001,r));
+  float dawn = smoothstep(.75, 3.8, seconds);
+  float rise = smoothstep(2.1, 5.6, seconds);
+  float peak = smoothstep(2.8,4.7,seconds) * (1. - smoothstep(4.7,7.,seconds));
+  vec2 offset = xy - normal * mix(.963,1.006,rise);
+  float distanceToSun = length(offset);
+  float altitudeAbs = abs(altitude);
+  float arc = pow(facing, 120. - 104.*dawn);
+  float light = dawn * (.74 + .38*peak);
+  float exposure = .24 + .76*smoothstep(0.,1.2,seconds);
+
+  vec3 color = vec3(0.);
+  if (altitude <= 0.) color = globe(r, facing*r, dawn, unfold);
+
+  // Crossfade in screen space. Sampling the spherical coordinates beyond
+  // the limb would duplicate and stretch the coastline into the sky.
+  if (unfold > 0.) {
+    vec2 dest = atlas.xy + xy * atlas.zw;
+    float north = smoothstep(.022,.12,dest.y);
+    float south = 1. - smoothstep(.73,.837,dest.y);
+    float sides = smoothstep(.361,.43,dest.x) * (1. - smoothstep(1.29,1.361,dest.x));
+    vec3 nightMap = texture2D(night, vec2(fract(dest.x), dest.y)).rgb;
+    vec3 lights = vec3(1.35,.93,.59) * pow(max(0., nightMap.r-.149), .68);
+    vec3 planar = north * south * sides * (nightMap * .58 + lights);
+    color = mix(color, planar, unfold);
+  }
+  if (altitude > 0.) {
+    float disc = 1. - smoothstep(.013,.016,distanceToSun);
+    color += vec3(1.6,1.44,1.2)*disc*(1.-smoothstep(.28,.54,flight));
+  }
+
+  // The atmosphere fades faster into space than over the surface.
+  float density = exp(-altitudeAbs * (altitude > 0. ? 38. : 20.));
+  float edge = exp(-altitudeAbs * 164.);
+  vec3 atmosphere = vec3(.17,.4,.82) * density * (.11 + facing*facing*(.42 + .43*dawn));
+  atmosphere += vec3(.45,.73,1.) * edge * (.16 + .78*facing);
+  atmosphere.b *= 1. - .44 * arc * dawn;
+  vec3 ground = color;
+  color = atmosphere;
+  color += vec3(.93,.5,.19) * arc * light * (edge + .43*density);
+  color += vec3(.9,.38,.1) * light * pow(facing,65.) * exp(-altitudeAbs*48.);
+
+  // Optical bloom extends in front of the silhouette, unlike the solar disc.
+  float visible = smoothstep(.51,.91,rise);
+  float glare = visible * (1. + peak*.64);
+  float halo = exp(-distanceToSun*11.);
+  float core = exp(-distanceToSun*47.);
+  float streak = exp(-abs(offset.y)*390. - abs(offset.x)*7.);
+  color += glare * (vec3(.51,.337,.195)*halo + vec3(1.28,1.04,.85)*core
+                  + vec3(.51,.44,.34)*streak);
+  color = ground + color * (1. - smoothstep(.26,.61,flight));
+  color *= mix(exposure,1.,flight) * (1. - smoothstep(.21,.3,altitude));
+  float alpha = max(altitude <= 0. ? 1. - unfold : 0., min(1., max(color.r,max(color.g,color.b))));
+  gl_FragColor = vec4(color,alpha);
+}`
+
+function cloudNoise(gl) {
+  const noise = gl.createTexture()
+  const data = new Uint8Array(256 * 256 * 2)
+  let seed = 718
+  for (let i = 0; i < data.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    data[i] = seed >>> 24
+  }
+  gl.activeTexture(gl.TEXTURE1)
+  gl.bindTexture(gl.TEXTURE_2D, noise)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE_ALPHA, 256, 256, 0, gl.LUMINANCE_ALPHA, gl.UNSIGNED_BYTE, data)
+  gl.generateMipmap(gl.TEXTURE_2D)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+  return noise
+}
+
+export function drawEarth(canvas, image, opening, onReady, camera) {
+  const gl = canvas.getContext('webgl', { antialias: false, depth: false, powerPreference: 'low-power' })
+  if (!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < image.width) return
+  const program = gl.createProgram()
+  for (const [kind, src] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const shader = gl.createShader(kind)
+    gl.shaderSource(shader, src)
+    gl.compileShader(shader)
+    gl.attachShader(program, shader)
+    gl.deleteShader(shader)
+  }
+  gl.linkProgram(program)
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteProgram(program)
+    return
+  }
+  gl.useProgram(program)
+  const buffer = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW)
+  const position = gl.getAttribLocation(program, 'position')
+  gl.enableVertexAttribArray(position)
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
+  const texture = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image)
+  const noise = cloudNoise(gl)
+  gl.uniform1i(gl.getUniformLocation(program, 'noiseMap'), 1)
+  const flight = gl.getUniformLocation(program, 'flight')
+  const atlas = gl.getUniformLocation(program, 'atlas')
+  const drift = gl.getUniformLocation(program, 'drift')
+  const longitude = gl.getUniformLocation(program, 'longitude')
+  const seconds = gl.getUniformLocation(program, 'seconds')
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  let visible = true, frame, last, elapsed = 0, ready = false
+  let finished = !opening
+  let previous = 0
+  function render(now) {
+    const progress = camera?.progress || 0
+    if (progress >= 1) {
+      last = null
+      return
+    }
+    // Keep the full frame rate while the projection is changing.
+    if (finished && progress === previous && last != null && now - last < 40) {
+      frame = requestAnimationFrame(render)
+      return
+    }
+    const dt = last == null ? 0 : now - last
+    elapsed += dt
+    previous = progress
+    gl.uniform1f(flight, progress)
+    gl.uniform1f(drift, elapsed / 1450000)
+    if (camera && progress > .27) {
+      const map = camera.mapBounds()
+      const box = canvas.getBoundingClientRect()
+      if (map?.width) {
+        // The shifted atlas starts at 50°W, 86°N; 1080 units span 360°.
+        const scale = box.width / (2.6 * map.width)
+        gl.uniform4f(atlas, 130/360 + (box.left + box.width/2 - map.left)/map.width,
+          4/180 + 2*(box.top + box.height/2 - map.top)/map.width, scale, 2*scale)
+      }
+    }
+    last = now
+    // Keep East Asia near the visible limb throughout a slow camera drift.
+    gl.uniform1f(longitude, .852 + .032 * Math.sin(elapsed / 38000))
+    finished ||= motion.matches || elapsed >= 7000
+    gl.uniform1f(seconds, finished ? 7 : elapsed / 1000)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    if (!ready) {
+      ready = true
+      onReady()
+    }
+    if (!motion.matches) frame = requestAnimationFrame(render)
+  }
+  function sync() {
+    cancelAnimationFrame(frame)
+    last = null
+    if (visible && !document.hidden) frame = requestAnimationFrame(render)
+  }
+  if (camera) camera.resume = sync
+  const resize = new ResizeObserver(() => {
+    const size = Math.min(1920, Math.ceil(canvas.clientWidth * devicePixelRatio))
+    if (!size) return
+    canvas.width = canvas.height = size
+    gl.viewport(0, 0, size, size)
+    sync()
+  })
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    sync()
+  })
+  observer.observe(canvas)
+  resize.observe(canvas)
+  document.addEventListener('visibilitychange', sync)
+  motion.addEventListener('change', sync)
+  return () => {
+    cancelAnimationFrame(frame)
+    observer.disconnect()
+    resize.disconnect()
+    document.removeEventListener('visibilitychange', sync)
+    motion.removeEventListener('change', sync)
+    if (camera) delete camera.resume
+    gl.deleteTexture(noise)
+    gl.deleteTexture(texture)
+    gl.deleteBuffer(buffer)
+    gl.deleteProgram(program)
+  }
+}

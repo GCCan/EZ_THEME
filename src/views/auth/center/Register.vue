@@ -17,7 +17,6 @@
           <!-- 有邮箱白名单的情况 -->
           <div class="input-with-suffix" v-if="config.email_whitelist_suffix && config.email_whitelist_suffix.length > 0">
             <div class="input-with-icon email-prefix">
-              <IconMail class="input-icon" />
               <input
                 type="text"
                 id="emailPrefix" autocapitalize="none" spellcheck="false"
@@ -39,7 +38,6 @@
           </div>
           <!-- 无邮箱白名单的情况 -->
           <div class="input-with-icon" v-else>
-            <IconMail class="input-icon" />
             <input
               type="email" autocapitalize="none" spellcheck="false"
               id="email" autocomplete="email"
@@ -57,7 +55,6 @@
           <label for="verificationCode" class="form-label">{{ $t('common.verificationCode') }} <span class="required">*</span></label>
           <div class="input-with-button">
             <div class="input-with-icon verification-input" :data-placeholder="$t('auth.codePlaceholder')">
-              <IconCode class="input-icon" />
               <input
                 type="text"
                 id="verificationCode" size="1" autocomplete="one-time-code"
@@ -83,7 +80,6 @@
         <div class="form-group">
           <label for="password" class="form-label">{{ $t('common.password') }} <span class="required">*</span></label>
           <div class="input-with-icon">
-            <IconLock class="input-icon" />
             <input
               :type="showPassword ? 'text' : 'password'"
               id="password" autocomplete="new-password"
@@ -104,7 +100,6 @@
         <div class="form-group">
           <label for="confirmPassword" class="form-label">{{ $t('common.confirmPassword') }} <span class="required">*</span></label>
           <div class="input-with-icon">
-            <IconLock class="input-icon" />
             <input
               :type="showConfirmPassword ? 'text' : 'password'"
               id="confirmPassword" autocomplete="new-password"
@@ -130,7 +125,6 @@
             <span class="optional" v-else>{{ $t('common.optional') }}</span>
           </label>
           <div class="input-with-icon">
-            <IconTicket class="input-icon" />
             <input
               type="text"
               id="inviteCode"
@@ -245,14 +239,6 @@ import AuthShell from './AuthShell.vue';
 
 import { isValidEmail } from '@/utils/validators';
 
-import IconMail from '@/components/icons/IconMail.vue';
-
-import IconCode from '@/components/icons/IconCode.vue';
-
-import IconLock from '@/components/icons/IconLock.vue';
-
-import IconTicket from '@/components/icons/IconTicket.vue';
-
 import IconSend from '@/components/icons/IconSend.vue';
 
 import IconArrowRight from '@/components/icons/IconArrowRight.vue';
@@ -312,13 +298,9 @@ export default {
 
     AuthShell,
 
-    IconMail,
 
-    IconCode,
 
-    IconLock,
 
-    IconTicket,
 
     IconSend,
 

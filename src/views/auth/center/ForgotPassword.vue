@@ -9,7 +9,6 @@
         <div class="form-group">
           <label for="email">{{ $t('common.email') }} <span class="required">*</span></label>
           <div class="input-with-icon">
-            <IconMail class="input-icon" />
             <input
               type="email" autocapitalize="none" spellcheck="false"
               id="email" autocomplete="email"
@@ -24,7 +23,6 @@
           <label for="verificationCode">{{ $t('common.verificationCode') }} <span class="required">*</span></label>
           <div class="input-with-button">
             <div class="input-with-icon verification-input" :data-placeholder="$t('auth.codePlaceholder')">
-              <IconCode class="input-icon" />
               <input
                 type="text"
                 id="verificationCode" size="1" autocomplete="one-time-code"
@@ -49,7 +47,6 @@
         <div class="form-group">
           <label for="newPassword">{{ $t('auth.newPassword') }} <span class="required">*</span></label>
           <div class="input-with-icon">
-            <IconLock class="input-icon" />
             <input
               :type="showPassword ? 'text' : 'password'"
               id="newPassword" autocomplete="new-password"
@@ -69,7 +66,6 @@
         <div class="form-group">
           <label for="confirmPassword">{{ $t('common.confirmPassword') }} <span class="required">*</span></label>
           <div class="input-with-icon">
-            <IconLock class="input-icon" />
             <input
               :type="showConfirmPassword ? 'text' : 'password'"
               id="confirmPassword" autocomplete="new-password"
@@ -160,12 +156,6 @@ import { isValidEmail } from '@/utils/validators';
 
 import { useToast } from '@/composables/useToast';
 
-import IconMail from '@/components/icons/IconMail.vue';
-
-import IconCode from '@/components/icons/IconCode.vue';
-
-import IconLock from '@/components/icons/IconLock.vue';
-
 import IconArrowRight from '@/components/icons/IconArrowRight.vue';
 
 import IconSend from '@/components/icons/IconSend.vue';
@@ -224,11 +214,8 @@ export default {
 
     AuthShell,
 
-    IconMail,
 
-    IconCode,
 
-    IconLock,
 
     IconArrowRight,
 

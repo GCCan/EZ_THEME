@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeLandingPlans } from '../src/views/landing/composables/landingPlans';
+import { normalizeLandingPlans, planMetal } from '../src/views/landing/composables/landingPlans';
 
 describe('public landing catalog', () => {
   it('uses real plan names, sorts by the backend order and converts cents without rounding away decimals', () => {
@@ -40,4 +40,12 @@ describe('public landing catalog', () => {
     expect(() => normalizeLandingPlans(null)).toThrow();
     expect(normalizeLandingPlans([])).toEqual([]);
   });
+});
+
+it('assigns card finishes by public tier name, with a neutral fallback', () => {
+  expect(planMetal('❗Star Alliance Connect')).toBe('titanium');
+  expect(planMetal('PhoenixMiles Gold')).toBe('gold');
+  expect(planMetal('PhoenixMiles Silver')).toBe('silver');
+  expect(planMetal('Goldfish')).toBe('silver');
+  expect(planMetal()).toBe('silver');
 });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNodeMonitor } from '../src/views/landing/composables/nodeMonitor';
-import { groupNodes, mapRegions, coverage, gateways } from '../src/views/landing/composables/nodeRegions';
+import { cityDistance, groupNodes, mapRegions, coverage, gateways } from '../src/views/landing/composables/nodeRegions';
 
 function setup() {
   vi.useFakeTimers();
@@ -76,4 +76,12 @@ it('maps the Shanghai report to 14 destinations with 25 routes', () => {
   const nodes = ['TEST HKG Gomami', '🇭🇰 香港', '🇺🇸 芝加哥', '🇺🇸 香槟', '🇺🇸 旧金山'];
   expect(groupNodes(nodes.map(name => ({ name }))).map(p => [p.code, p.total]))
     .toEqual([['HKG', 2], ['ORD', 1], ['CMI', 1], ['SFO', 1]]);
+});
+
+it('uses city coordinates for approximate distances and skips country-only nodes', () => {
+  expect(cityDistance('shenzhen', 'HKG')).toBeCloseTo(27, 0);
+  expect(cityDistance('shanghai', 'LAX')).toBeGreaterThan(10000);
+  expect(cityDistance('shanghai', 'LAX')).toBeLessThan(11000);
+  expect(cityDistance('shanghai', 'US')).toBeNull();
+  expect(cityDistance('unknown', 'TYO')).toBeNull();
 });

@@ -9,7 +9,6 @@
         <div class="form-group">
           <label for="email">{{ $t('common.email') }} <span class="required">*</span></label>
           <div class="input-with-icon">
-            <IconMail class="input-icon" />
             <input
               type="email" autocapitalize="none" spellcheck="false"
               id="email" autocomplete="username"
@@ -24,7 +23,6 @@
         <div class="form-group">
           <label for="password">{{ $t('common.password') }} <span class="required">*</span></label>
           <div class="input-with-icon">
-            <IconLock class="input-icon" />
             <input
               :type="showPassword ? 'text' : 'password'"
               id="password" autocomplete="current-password"
@@ -102,10 +100,6 @@ import { useToast } from '@/composables/useToast';
 
 import AuthShell from './AuthShell.vue';
 
-import IconMail from '@/components/icons/IconMail.vue';
-
-import IconLock from '@/components/icons/IconLock.vue';
-
 import IconArrowRight from '@/components/icons/IconArrowRight.vue';
 
 import IconEye from '@/components/icons/IconEye.vue';
@@ -137,9 +131,7 @@ export default {
 
     AuthShell,
 
-    IconMail,
 
-    IconLock,
 
     IconArrowRight,
 

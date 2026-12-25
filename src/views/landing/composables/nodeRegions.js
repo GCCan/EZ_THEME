@@ -20,10 +20,22 @@ const cities = {
 export function project(lon, lat) {
   return { x: ((lon + 410) % 360) * 3, y: (86 - lat) * 3 };
 }
-export const gateways = {
-  shanghai: project(121.47, 31.23),
-  shenzhen: project(114.06, 22.54)
-};
+const entrances = { shanghai: [121.47, 31.23], shenzhen: [114.06, 22.54] };
+export const gateways = Object.fromEntries(
+  Object.entries(entrances).map(([key, coords]) => [key, project(...coords)])
+);
+
+// Great-circle distance between cities, independent of pin offsets.
+// Country-level API regions don't have a known destination city.
+export function cityDistance(gateway, code) {
+  if (!Object.hasOwn(entrances, gateway) || !Object.hasOwn(cities, code)) return null;
+  const [lon1, lat1] = entrances[gateway];
+  const [lon2, lat2] = cities[code];
+  const rad = Math.PI / 180;
+  const h = Math.sin((lat2-lat1)*rad/2) ** 2 +
+    Math.cos(lat1*rad) * Math.cos(lat2*rad) * Math.sin((lon2-lon1)*rad/2) ** 2;
+  return Math.round(12742 * Math.asin(Math.sqrt(Math.min(1, h))));
+}
 export const coverage = Object.keys(cities);
 
 // Small display offsets separate nearby pins on this world-scale map.

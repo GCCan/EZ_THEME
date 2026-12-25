@@ -374,11 +374,11 @@ export default {
 
 
 .page-transition-enter-active {
-  transition: opacity 160ms ease-out;
+  transition: opacity var(--motion-settle, 260ms) var(--ease-out, ease-out);
 }
 
 .page-transition-leave-active {
-  transition: opacity 80ms ease-in;
+  transition: opacity var(--motion-quick, 150ms) ease-in;
 }
 
 .page-transition-enter-from {

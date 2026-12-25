@@ -35,7 +35,7 @@
   border: none;
   border-radius: $border-radius;
   box-shadow: inset 0 0 0 1px rgba(var(--text-color-rgb), 0.08);
-  transition: box-shadow 0.3s ease;
+  transition: box-shadow var(--motion-quick) var(--ease-out);
   transform: none !important;
   
   &:focus {
@@ -82,7 +82,9 @@
   font-size: $font-size-base;
   line-height: 1.5;
   border-radius: $border-radius;
-  transition: all 0.3s ease;
+  transition: color var(--motion-quick), background-color var(--motion-quick),
+    border-color var(--motion-quick), box-shadow var(--motion-quick),
+    transform var(--motion-quick) var(--ease-out), scale var(--motion-quick) var(--ease-out);
   cursor: pointer;
   
   &:disabled {
@@ -193,4 +195,10 @@
   100% {
     background-position: 0% 50%;
   }
-} 
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(button.btn, button.btn-primary, button.btn-secondary, button.action-btn,
+         button.btn-pay, button.btn-order, button.btn-check, button.btn-back):enabled:active {
+    scale: .98;
+  }
+}

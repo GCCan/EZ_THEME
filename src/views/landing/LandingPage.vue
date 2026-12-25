@@ -8,13 +8,12 @@
       </div>
       <div class="landing-tools">
         <nav class="section-links">
-          <button @click="goToSection(1)">{{ $t('landing.introTitle') }}</button>
-          <button @click="goToSection(2)">{{ mapLabels.title }}</button>
-          <button @click="goToSection(3)">{{ $t('landing.viewPlans') }}</button>
+          <button @click="goToSection(1)">{{ mapLabels.title }}</button>
+          <button @click="goToSection(2)">{{ $t('landing.viewPlans') }}</button>
         </nav>
         <LanguageSelector globe />
         <button class="enter-btn" @click="navigateToLogin">
-          {{ $t('landing.enterPanel') }} <IconArrowRight :size="16" />
+          {{ $t('common.login') }}
         </button>
       </div>
     </header>
@@ -25,50 +24,27 @@
       <!-- 第一屏：Hero -->
       <section class="fullpage-section section-hero">
         <div class="hero-container">
-          <div class="hero-art"><OrbitalScene class="hero-earth" /></div>
+          <div class="hero-art">
+            <OrbitalScene opening :camera="camera" class="hero-earth" />
+          </div>
           <div class="hero-content">
             <h1 class="site-title">
               <span class="title-text">{{ siteConfig.siteName }}</span>
             </h1>
-            <p class="landing-text">{{ $t('landing.mainText') }}</p>
+            <p class="landing-text" :lang="locale">{{ $t('landing.mainText') }}</p>
             <div class="hero-actions">
               <button class="primary-btn" @click="navigateToLogin">{{ $t('landing.enterPanel') }}<IconArrowRight :size="18" /></button>
-              <button class="secondary-btn" @click="goToSection(3)">{{ $t('landing.viewPlans') }}<IconChevronDown :size="17" /></button>
-            </div>
-            <div class="hero-highlights">
-              <span v-for="feature in features" :key="feature.titleKey"><component :is="feature.icon" :size="15" />{{ $t(feature.titleKey) }}</span>
+              <button class="secondary-btn" @click="goToSection(2)">{{ $t('landing.viewPlans') }}<IconChevronDown :size="17" /></button>
             </div>
           </div>
-        </div>
-        <button class="next-section" @click="goToSection(1)">
-          {{ $t('landing.scrollMore') }} <IconChevronDown :size="18"/>
-        </button>
-      </section>
-
-      <!-- 第二屏：介绍页 -->
-      <section class="fullpage-section section-intro">
-        <div class="intro-container">
-          <h2 class="intro-title">{{ $t('landing.introTitle') }}</h2>
-          <p class="intro-subtitle">{{ $t('landing.introSubtitle') }}</p>
-          
-          <div class="features-grid">
-            <article v-for="feature in features" :key="feature.kind" class="feature-card" :class="'feature-' + feature.kind">
-              <FeatureArt class="feature-art" :kind="feature.kind" />
-              <div class="feature-copy">
-                <h3 class="feature-title">{{ $t(feature.titleKey) }}</h3>
-                <p class="feature-desc">{{ $t(feature.descKey) }}</p>
-              </div>
-            </article>
-          </div>
-
         </div>
       </section>
 
       <section class="fullpage-section section-map">
-        <NodeMap :labels="mapLabels" :locale="locale" :regions="siteConfig.nodeRegions" />
+        <NodeMap ref="atlas" :labels="mapLabels" :locale="locale" :regions="siteConfig.nodeRegions" />
       </section>
 
-      <!-- 第四屏：套餐页 -->
+      <!-- 第三屏：套餐页 -->
       <section class="fullpage-section section-plans">
         <div class="plans-container">
           <h2 class="intro-title">{{ $t('landing.plansTitle') }}</h2>
@@ -85,15 +61,19 @@
             <button :aria-label="mapLabels.next" @click="movePlan(1)"><IconArrowRight :size="18" /></button>
           </div>
           <div v-if="plans.length" ref="planGrid" class="plans-grid">
-            <div class="landing-plan-card" v-for="plan in plans" :key="plan.id">
-              <h3 class="plan-name">
-                <span class="plan-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-                {{ plan.name }}
-              </h3>
-              <div class="plan-price">
-                <span class="currency">¥</span>
-                <span class="amount">{{ plan.price }}</span>
-                <span class="period">{{ $t(`shop.plan.periods.${plan.period}`) }}</span>
+            <article class="landing-plan-card" v-for="plan in plans" :key="plan.id" :data-metal="plan.metal">
+              <div class="plan-face">
+                <svg class="engraving" viewBox="0 0 360 166" preserveAspectRatio="none" aria-hidden="true">
+                  <path v-for="n in 26" :key="n"
+                    :d="`M116 ${192 + n * 2} C210 ${98 - n * 3} 290 ${206 - n * 5} 380 ${23 + n * 5}`" />
+                </svg>
+                <img v-if="siteConfig.showLogo" class="plan-seal" src="/images/logo.png" alt="" width="84" height="84">
+                <h3 class="plan-name">{{ plan.name }}</h3>
+                <div class="plan-price">
+                  <span class="currency">¥</span>
+                  <span class="amount">{{ plan.price }}</span>
+                  <span class="period">{{ $t(`shop.plan.periods.${plan.period}`) }}</span>
+                </div>
               </div>
               <ul class="plan-features-list">
                 <li v-if="plan.transfer_enable != null">
@@ -118,10 +98,8 @@
                 {{ $t(plan.soldOut ? 'shop.plan.sold_out_btn' : 'landing.buyNow') }}
                 <IconArrowRight v-if="!plan.soldOut" :size="17" />
               </button>
-            </div>
+            </article>
           </div>
-          
-
         </div>
       </section>
 
@@ -142,22 +120,21 @@ import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import DOMPurify from 'dompurify';
 import { fetchGuestPlans } from '@/api/guest';
-import { normalizeLandingPlans } from './composables/landingPlans';
+import { normalizeLandingPlans, planMetal } from './composables/landingPlans';
 import plansSnapshot from './composables/landingPlansSnapshot.json';
 import { SITE_CONFIG } from '@/utils/baseConfig';
 import { useI18n } from 'vue-i18n';
 import mapMessages from '@/i18n/nodeMap';
 import NodeMap from './NodeMap.vue';
-import FeatureArt from './FeatureArt.vue';
 import OrbitalScene from './OrbitalScene.vue';
 import LanguageSelector from '@/components/common/LanguageSelector.vue';
-import { IconChevronDown, IconArrowLeft, IconArrowRight, IconBolt, IconWorld, IconShieldLock, IconCheck } from '@tabler/icons-vue';
+import { IconChevronDown, IconArrowLeft, IconArrowRight, IconCheck } from '@tabler/icons-vue';
 
 const router = useRouter();
 // Only the landing route owns the document scroll and browser tint.
 const themeColor = document.createElement('meta');
 themeColor.name = 'theme-color';
-themeColor.content = '#080e21';
+themeColor.content = '#050608';
 const siteConfig = SITE_CONFIG;
 const landingPageRef = ref(null);
 const isLoaded = ref(false);
@@ -166,13 +143,8 @@ const isTransitioning = ref(false);
 const { locale, t } = useI18n({ useScope: 'global' });
 const mapLabels = computed(() => mapMessages[locale.value] || mapMessages['en-US']);
 const sectionLabels = computed(() => [
-  t('landing.mainText'), t('landing.introTitle'), mapLabels.value.title, t('landing.plansTitle')
+  t('landing.mainText'), mapLabels.value.title, t('landing.plansTitle')
 ]);
-const features = [
-  { kind: 'speed', icon: IconBolt, titleKey: 'landing.featureSpeed', descKey: 'landing.featureSpeedDesc' },
-  { kind: 'global', icon: IconWorld, titleKey: 'landing.featureGlobal', descKey: 'landing.featureGlobalDesc' },
-  { kind: 'security', icon: IconShieldLock, titleKey: 'landing.featureSecurity', descKey: 'landing.featureSecurityDesc' }
-];
 const preparePlans = catalog => normalizeLandingPlans(catalog).map(plan => {
   // Catalog descriptions may contain full HTML documents; keep only safe text markup.
   const description = DOMPurify.sanitize(plan.content || '', {
@@ -180,7 +152,7 @@ const preparePlans = catalog => normalizeLandingPlans(catalog).map(plan => {
     ALLOWED_ATTR: []
   });
   const intro = new DOMParser().parseFromString(description, 'text/html').querySelector('p')?.textContent || '';
-  return { ...plan, description, intro };
+  return { ...plan, description, intro, metal: planMetal(plan.name) };
 });
 // Verified public catalog from 2026-11-13, used if the public API is unavailable.
 const plans = ref(preparePlans(plansSnapshot));
@@ -232,33 +204,65 @@ let transitionTimer;
 let entranceFrame;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const indicatorsHidden = window.matchMedia('(max-width: 900px)');
+const atlas = ref(null);
+const camera = { progress: 0, mapBounds: () => atlas.value?.mapBounds() };
 
 const goToSection = (index) => {
   if (index < 0 || index >= sectionLabels.value.length || isTransitioning.value) return;
   const section = landingPageRef.value?.querySelectorAll('.fullpage-section')[index];
   section?.scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
 };
-const updateCurrentSection = () => {
-  const sections = landingPageRef.value?.querySelectorAll('.fullpage-section');
-  if (!sections) return;
-  const viewportMiddle = window.innerHeight / 2;
-  let active = 0;
-  sections.forEach((section, index) => {
-    if (section.getBoundingClientRect().top <= viewportMiddle) active = index;
-  });
-  currentSection.value = active;
+// Native document scroll remains the only timeline, including on touch screens.
+let scrollFrame;
+let lastProgress;
+const ramp = (value, start, end) => {
+  const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
+  return t * t * (3 - 2 * t);
 };
-const stopIndicatorTracking = () => {
-  window.removeEventListener('scroll', updateCurrentSection);
-  window.removeEventListener('resize', updateCurrentSection);
+const updateScene = () => {
+  scrollFrame = null;
+  const page = landingPageRef.value;
+  if (!page) return;
+  const sections = page.querySelectorAll('.fullpage-section');
+  const hero = sections[0].getBoundingClientRect();
+  const middle = window.innerHeight / 2;
+  currentSection.value = sections[2].getBoundingClientRect().top <= middle ? 2 : hero.bottom <= middle ? 1 : 0;
+  const p = reducedMotion.matches ? 0 : Math.min(1, Math.max(0, -hero.top / hero.height));
+  const style = sections[0].style;
+  const map = sections[1].style;
+  if (reducedMotion.matches) {
+    if (lastProgress !== undefined) {
+      for (const key of ['--lift', '--zoom', '--earth-opacity', '--copy-opacity', '--copy-events']) style.removeProperty(key);
+      for (const key of ['--map-rise', '--map-title', '--map-opacity', '--origin', '--routes', '--cities']) {
+        map.removeProperty(key);
+      }
+      camera.progress = 0;
+      camera.resume?.();
+      lastProgress = undefined;
+    }
+    return;
+  }
+  if (lastProgress === p && (p === 0 || p === 1)) return;
+  if (lastProgress === 1) camera.resume?.();
+  camera.progress = lastProgress = p;
+
+  // Keep the map moving in one direction. A return spring here makes the
+  // heading reverse just before the destination settles into place.
+  const rise = .12 * Math.sin(Math.PI * p) ** 2;
+  map.setProperty('--map-rise', -rise * hero.height + 'px');
+  map.setProperty('--map-title', ramp(p, .395, .57));
+  map.setProperty('--map-opacity', ramp(p, .38, .68));
+  map.setProperty('--origin', ramp(p, .5, .65));
+  map.setProperty('--routes', ramp(p, .53, .93));
+  map.setProperty('--cities', ramp(p, .58, .83));
+  style.setProperty('--lift', p * hero.height + 'px');
+  style.setProperty('--zoom', ramp(p, .02, .72));
+  style.setProperty('--earth-opacity', 1 - ramp(p, .38, .76));
+  style.setProperty('--copy-opacity', 1 - ramp(p, .03, .34));
+  style.setProperty('--copy-events', p > .31 ? 'none' : 'auto');
 };
-const syncIndicatorTracking = () => {
-  // The mobile layout has no visible section indicators to update.
-  if (indicatorsHidden.matches) return stopIndicatorTracking();
-  window.addEventListener('scroll', updateCurrentSection, { passive: true });
-  window.addEventListener('resize', updateCurrentSection, { passive: true });
-  updateCurrentSection();
+const requestScene = () => {
+  if (scrollFrame == null) scrollFrame = requestAnimationFrame(updateScene);
 };
 const navigateToLogin = () => {
   if (isTransitioning.value) return;
@@ -266,7 +270,7 @@ const navigateToLogin = () => {
   transitionTimer = setTimeout(async () => {
     try { await router.push('/login'); }
     finally { if (!disposed) isTransitioning.value = false; }
-  }, reducedMotion.matches ? 0 : 250);
+  }, reducedMotion.matches ? 0 : 140);
 };
 
 onMounted(() => {
@@ -274,15 +278,19 @@ onMounted(() => {
   document.head.prepend(themeColor);
   document.documentElement.classList.add('landing-viewport');
   loadPlans();
-  indicatorsHidden.addEventListener('change', syncIndicatorTracking);
-  syncIndicatorTracking();
+  window.addEventListener('scroll', requestScene, { passive: true });
+  window.addEventListener('resize', requestScene);
+  reducedMotion.addEventListener('change', requestScene);
+  updateScene();
   entranceFrame = requestAnimationFrame(() => { isLoaded.value = true; });
 });
 onUnmounted(() => {
   disposed = true;
   plansController.abort();
-  indicatorsHidden.removeEventListener('change', syncIndicatorTracking);
-  stopIndicatorTracking();
+  window.removeEventListener('scroll', requestScene);
+  window.removeEventListener('resize', requestScene);
+  reducedMotion.removeEventListener('change', requestScene);
+  cancelAnimationFrame(scrollFrame);
   document.documentElement.classList.remove('landing-viewport');
   document.documentElement.style.removeProperty('--landing-background');
   themeColor.remove();
@@ -303,22 +311,19 @@ html.landing-viewport #app {
 html.landing-viewport {
   scroll-behavior: auto;
 }
-@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
-  html.landing-viewport { scroll-snap-type: y proximity; }
-}
 </style>
 
 <style lang="scss" scoped>
 .landing-page {
   color-scheme: dark;
-  --ink: #f6f8ff;
-  --muted: #b0c1df;
-  --accent: #86eaf6;
-  --sky-stars: #c5edff;
-  --line: #bfd2ff2b;
-  --glass: linear-gradient(165deg, #e1eeff12, #c1d6ff04);
-  --button-text: #0a1b36;
-  --button: linear-gradient(112deg, #f6fdff, #b9eaff);
+  --ink: #f5f5f7;
+  --muted: #a7acb5;
+  --accent: #b4d2ef;
+  --sky-stars: #c5d8f0;
+  --line: #ffffff24;
+  --glass: #ffffff08;
+  --button-text: #090b0e;
+  --button: #f5f5f7;
   position: relative;
   overflow-x: clip;
   background: var(--landing-background);
@@ -337,7 +342,7 @@ html.landing-viewport {
   align-items: center;
   gap: 12px;
 }
-.brand-mark, .landing-tools, .hero-actions, .hero-highlights, .hero-highlights span {
+.brand-mark, .landing-tools, .hero-actions {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -367,19 +372,21 @@ html.landing-viewport {
   position: relative;
   min-height: 100vh;
   min-height: 100svh;
-  scroll-snap-align: start;
   display: grid;
   align-items: center;
   padding: calc(88px + env(safe-area-inset-top)) max(7vw, env(safe-area-inset-right)) calc(78px + env(safe-area-inset-bottom)) max(7vw, env(safe-area-inset-left));
 }
-.hero-container, .intro-container, .plans-container { width: 100%; min-width: 0; margin-inline: auto; max-width: 1240px; }
+.hero-container, .plans-container { width: 100%; min-width: 0; margin-inline: auto; max-width: 1240px; }
 .hero-container {
   display: grid;
-  grid-template-columns: 45% 55%;
+  grid-template-columns: 50% 50%;
   align-items: center;
 }
+.section-hero { --zoom: 0; }
 .hero-art {
   position: absolute;
+  transform: translateY(var(--lift, 0px));
+  opacity: var(--earth-opacity, 1);
   inset: 0;
   overflow: hidden;
   pointer-events: none;
@@ -387,40 +394,35 @@ html.landing-viewport {
 }
 .hero-earth {
   position: absolute;
-  left: 47%;
-  top: 18%;
+  left: 49%;
+  top: 21%;
+  translate: calc(-36vw * var(--zoom)) calc(-10svh * var(--zoom));
+  scale: calc(1 + .38 * var(--zoom));
   width: clamp(74vw, 91svh, 90vw);
-  transform-origin: 26% 6%;
+  transform-origin: 50% 40%;
 }
-.hero-content { grid-area: 1 / 1; min-width: 0; position: relative; }
+.hero-content:has(:focus-visible) { opacity: 1; }
+.hero-content { pointer-events: var(--copy-events, auto); opacity: var(--copy-opacity, 1); grid-area: 1 / 1; min-width: 0; position: relative; }
 .site-title {
   margin: 0;
-  font-size: clamp(64px, 7.6vw, 118px);
-  font-weight: 650;
+  font-size: clamp(60px, 7.4vw, 112px);
+  font-weight: 550;
   line-height: 1;
-  letter-spacing: -.035em;
+  letter-spacing: -.05em;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.title-text {
-  // Paint one gradient across all lines so a line break cannot clip the last glyph.
-  display: block;
-  padding-inline-end: .12em;
-  margin-inline-end: -.12em;
-  background: linear-gradient(140deg, #fff 24%, #acdcff 86%);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-}
+.title-text { display: block; }
 .landing-text {
   font-size: clamp(17px, 1.55vw, 22px);
   max-width: 24em;
   line-height: 1.6;
-  color: var(--muted);
-  margin: 24px 0 32px;
+  margin: 22px 0 40px;
+  color: #c3c7ce;
+  &:lang(zh) { letter-spacing: .16em; }
   text-wrap: balance;
 }
-.hero-actions, .hero-highlights { flex-wrap: wrap; }
+.hero-actions { flex-wrap: wrap; gap: 24px; }
 .landing-page :is(.primary-btn,.secondary-btn,.enter-btn,.plan-btn) {
   display: inline-flex;
   align-items: center;
@@ -428,13 +430,12 @@ html.landing-viewport {
   gap: 16px;
   min-height: 52px;
   border: 1px solid var(--line);
-  border-radius: 100px;
+  border-radius: 10px;
   padding: 12px 24px;
   font-size: 15px;
   font-weight: 600;
   background: var(--glass);
-  box-shadow: inset 0 1px #ffffff12;
-  transition: border-color .2s, scale .18s, box-shadow .2s;
+  transition: border-color var(--motion-quick), scale var(--motion-quick) var(--ease-out), background-color var(--motion-quick);
   svg { flex: none; transition: translate .2s ease; }
   &:active:enabled { scale: .98; }
 }
@@ -443,32 +444,15 @@ html.landing-viewport {
   background: var(--button);
   color: var(--button-text);
   border-color: transparent;
-  box-shadow: inset 0 1px white, 0 5px 30px #76ccff20;
 }
-.hero-highlights {
-  gap: 12px 22px;
-  margin-top: 36px;
-  color: var(--muted);
-  font-size: 13px;
-  span { gap: 6px; }
-  svg { color: var(--accent); }
+.landing-page .secondary-btn {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 4px;
+  gap: 9px;
+  font-weight: 500;
 }
-.landing-page .next-section {
-  position: absolute;
-  bottom: calc(14px + env(safe-area-inset-bottom));
-  justify-self: center;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 8px 20px;
-  color: var(--muted);
-  font-size: 12px;
-  letter-spacing: .05em;
-}
-.intro-container, .plans-container { max-width: 1120px; }
-.section-intro {
-  background: radial-gradient(ellipse at 25% 54%, #17376a55, transparent 64%);
-}
+.plans-container { max-width: 1120px; }
 .intro-title {
   font-size: clamp(32px, 3.5vw, 52px);
   font-weight: 600;
@@ -477,90 +461,107 @@ html.landing-viewport {
   text-wrap: balance;
 }
 .intro-subtitle { color: var(--muted); max-width: 620px; margin: 14px 0 36px; line-height: 1.7; text-wrap: pretty; }
-.features-grid, .plans-grid {
+.plans-grid {
   display: grid;
-  gap: 18px;
+  gap: clamp(14px, 1.5vw, 22px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr));
 }
-.features-grid { grid-template-columns: 1.1fr 1fr; }
-.plans-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); }
 .plan-controls { display: none; }
-.feature-card, .landing-plan-card {
-  min-width: 0;
-  position: relative;
-  padding: clamp(22px, 2.5vw, 34px);
-  border-radius: 26px;
-  border: 1px solid #bfd2ff21;
-  background: var(--glass);
-  box-shadow: inset 0 1px #ffffff0d;
-  transition: border-color .25s;
-  overflow-wrap: anywhere;
-}
-.feature-card {
-  overflow: hidden;
-  min-height: 186px;
-  display: flex;
-  align-items: center;
-}
-.feature-art {
-  position: absolute;
-  width: 44%;
-  right: -2%;
-  pointer-events: none;
-  transition: transform .55s ease;
-}
-.feature-copy { position: relative; width: 62%; }
-.feature-global {
-  grid-area: 1 / 1 / 3 / 2;
-  align-items: start;
-  padding-bottom: calc(46% + 18px);
-  background: radial-gradient(ellipse at 50% 95%, #2661a5aa, transparent 69%), var(--glass);
-  .feature-art { bottom: -1px; width: 100%; right: 0; }
-  .feature-copy { width: 100%; max-width: 26em; }
-}
-.feature-security { background: radial-gradient(circle at 80% 50%, #6863ed26, transparent 45%),var(--glass); }
-.feature-title, .plan-name { font-size: clamp(21px, 1.7vw, 26px); font-weight: 600; letter-spacing: -.02em; }
-.feature-desc, .plan-intro, .plan-details { color: var(--muted); font-size: 14px; line-height: 1.75; margin-top: 10px; }
-.plans-state { margin: 20px auto; max-width: 500px; color: var(--muted); }
-.plans-state .plan-btn { margin-top: 12px; }
 .landing-plan-card {
-  --tint: #9adfff;
+  --pad: clamp(20px, 2vw, 28px);
+  --metal: #bccada;
+  --face-ink: #152131;
+  --alloy: #8f9eae, #e8eef6 30%, #acbac9 60%, #ced8e3 82%, #8598ac;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(ellipse 85% 55% at 100% 0, color-mix(in srgb, var(--tint) 12%, transparent), transparent),var(--glass);
-  &:nth-child(3n+2) { --tint: #c0afff; }
-  &:nth-child(3n) { --tint: #83f4d4; }
+  min-width: 0;
+  padding: 0 var(--pad) var(--pad);
+  border-radius: 19px;
+  border: 1px solid color-mix(in srgb, var(--metal) 20%, transparent);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--metal) 7%, #0b0d11), #0b0d10 80%);
+  transition: border-color var(--motion-settle);
+  overflow-wrap: anywhere;
+  &[data-metal="gold"] {
+    --metal: #e9c58d;
+    --face-ink: #32200e;
+    --alloy: #b99862, #ffebc4 30%, #d7b37b 60%, #f4d8aa 82%, #b18b51;
+  }
+  &[data-metal="titanium"] {
+    --metal: #abc8e7;
+    --face-ink: #f5f8ff;
+    --alloy: #192332, #445368 30%, #202c40 60%, #344359 82%, #152031;
+  }
+  &:is(:hover, :focus-within) { border-color: color-mix(in srgb, var(--metal) 55%, transparent); }
 }
-.plan-name { display: flex; align-items: center; gap: 14px; font-size: 19px; line-height: 1.35; }
-.plan-mark {
+.plan-face {
   position: relative;
-  flex: none;
-  width: 29px;
-  height: 32px;
-  color: var(--tint);
-  i {
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+  min-height: 164px;
+  margin: 0 calc(-1 * var(--pad)) 0;
+  padding: 24px var(--pad);
+  border-radius: 19px 19px 0 0;
+  color: var(--face-ink);
+  background: repeating-linear-gradient(0deg, #ffffff07 0 1px, #00000006 1px 2px, transparent 2px 3px),
+    linear-gradient(119deg, var(--alloy));
+  box-shadow: inset 0 1px 0 #ffffff66, inset 0 -1px 0 #0002;
+  &::after {
+    content: '';
     position: absolute;
-    inset: 0 4px auto;
-    height: 21px;
-    transform: scaleY(.55) rotate(45deg);
-    background: currentColor;
-    border-radius: 4px;
-    &:nth-child(2) { top: 6px; opacity: .56; }
-    &:last-child { top: 12px; opacity: .27; }
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(110deg, transparent 30%, #fff4 49%, transparent 66%);
+    transform: translateX(-100%);
   }
 }
+.engraving {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--face-ink);
+  stroke-width: .65;
+  opacity: .19;
+  z-index: -2;
+}
+.plan-seal {
+  position: absolute;
+  right: 5%;
+  bottom: 5%;
+  width: 27%;
+  height: auto;
+  opacity: .38;
+  mix-blend-mode: multiply;
+  z-index: -1;
+}
+[data-metal="titanium"] .plan-seal { mix-blend-mode: screen; }
+@media (prefers-reduced-motion: no-preference) {
+  .landing-plan-card:is(:hover, :focus-within) .plan-face::after {
+    animation: metal-sheen 1.1s var(--ease-out);
+  }
+  @keyframes metal-sheen { to { transform: translateX(100%); } }
+}
+.plan-intro { text-wrap: balance; }
+.plan-intro, .plan-details { color: var(--muted); font-size: 14px; line-height: 1.75; margin-top: 10px; }
+.plans-state { margin: 20px auto; max-width: 500px; color: var(--muted); }
+.plans-state .plan-btn { margin-top: 12px; }
+.plan-name { font-size: clamp(17px, 1.5vw, 20px); letter-spacing: -.025em; font-weight: 650; line-height: 1.35; }
 .plans-grid .landing-plan-card:only-child { max-width: 420px; width: 100%; justify-self: center; }
-.plan-price { display: flex; gap: 5px; align-items: baseline; flex-wrap: wrap; margin: 28px 0 6px; }
+.plan-price { display: flex; gap: 5px; align-items: baseline; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .amount { font-size: clamp(40px, 4vw, 54px); font-weight: 600; letter-spacing: -.045em; line-height: 1; }
 .currency { font-size: 20px; }
-.period { color: var(--muted); font-size: 14px; }
+.period { font-size: 14px; font-weight: 500; }
 .plan-features-list {
-  padding-top: 18px;
-  margin-top: 22px;
-  border-top: 1px solid var(--line);
+  padding-top: 24px;
   margin-bottom: auto;
   li { display: flex; gap: 9px; align-items: center; margin-bottom: 12px; font-size: 14px; }
 }
-.check-icon { color: var(--tint); flex: none; }
+.check-icon { color: var(--metal); flex: none; }
 .plan-details {
   summary {
     display: flex;
@@ -575,8 +576,14 @@ html.landing-viewport {
   &[open] summary svg { transform: rotate(180deg); }
 }
 .plan-description { margin-top: 10px; }
-.landing-plan-card .plan-btn { margin-top: 14px; width: 100%; min-height: 46px; }
-.plan-btn:disabled { opacity: .6; cursor: not-allowed; }
+.landing-plan-card .plan-btn {
+  --button: color-mix(in srgb, var(--metal) 72%, white);
+  margin-top: 14px;
+  width: 100%;
+  min-height: 46px;
+}
+.landing-page .landing-plan-card .plan-btn:hover:enabled { background: color-mix(in srgb, var(--metal) 48%, white); }
+.plan-btn:disabled { color: var(--muted); opacity: .6; cursor: not-allowed; }
 .page-indicators {
   position: fixed;
   right: max(1.6vw, env(safe-area-inset-right));
@@ -590,15 +597,15 @@ html.landing-viewport {
   height: 36px;
   display: grid;
   place-items: center;
-  &::after { content: ''; width: 5px; height: 5px; background: var(--muted); border-radius: 4px; opacity: .5; transition: height .2s; }
-  &.active::after { height: 22px; background: var(--accent); opacity: 1; }
+  &::after { content: ''; width: 3px; height: 3px; background: var(--muted); border-radius: 4px; opacity: .5; transition: height .2s; }
+  &.active::after { height: 14px; background: var(--ink); opacity: .8; }
 }
-.page-transition-mask { position: fixed; inset: 0; z-index: 100; background: var(--landing-background); pointer-events: none; opacity: 0; transition: opacity .25s; &.active { opacity: 1; pointer-events: auto; } }
+.page-transition-mask { position: fixed; inset: 0; z-index: 100; background: var(--landing-background); pointer-events: none; opacity: 0; transition: opacity var(--motion-quick) var(--ease-out); &.active { opacity: 1; pointer-events: auto; } }
 @media (hover: hover) {
-  .feature-card:hover .feature-art { transform: scale(1.045); }
-  .feature-card:hover, .landing-plan-card:hover, .landing-page :is(.enter-btn,.secondary-btn):hover { border-color: var(--accent); }
-  .landing-page :is(.primary-btn,.plan-btn):hover:enabled:not(:active) { box-shadow: 0 6px 24px #76ccff33; }
-  .landing-page :is(.primary-btn,.enter-btn):hover svg { translate: 3px 0; }
+  .landing-page .enter-btn:hover { border-color: #ffffff52; }
+  .landing-page :is(.primary-btn,.plan-btn):hover:enabled { background: #d9e7f5; }
+  .landing-page .primary-btn:hover svg { translate: 3px 0; }
+  .landing-page .secondary-btn:hover svg { translate: 0 3px; }
 }
 @media (max-width: 900px) {
   .landing-header { top: calc(15px + env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right)); }
@@ -606,44 +613,31 @@ html.landing-viewport {
   .landing-tools { gap: 8px; }
   .section-links, .landing-page .enter-btn, .page-indicators { display: none; }
   .fullpage-section { padding-inline: max(24px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-right)); }
-  .section-hero { padding-top: calc(72px + env(safe-area-inset-top)); }
+  .section-hero {
+    align-items: start;
+    padding-top: calc(clamp(102px, 18svh, 200px) + env(safe-area-inset-top));
+    padding-bottom: max(52svh, env(safe-area-inset-bottom));
+  }
   .hero-container { display: flex; flex-direction: column; text-align: center; }
   .hero-art {
-    position: relative;
-    width: 100vw;
-    height: min(116vw, 49svh);
-    mask-image: none;
-    // Fade into the solid background without masking the animated SVG.
-    &::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(to bottom, var(--landing-background), transparent 13%, transparent 67%, var(--landing-background));
-    }
+    top: auto;
+    height: 100svh;
+    mask-image: linear-gradient(transparent, black 28%, black 72%, transparent);
   }
   .hero-earth {
-    width: min(145vw, 85svh);
+    width: max(161vw, 86svh);
     left: 50%;
-    translate: -50% 0;
-    top: 8%;
+    translate: -50% calc(-27svh * var(--zoom));
+    top: 50svh;
+    transform-origin: 50% 32%;
   }
-  .hero-content { margin-top: 4px; }
-  .site-title { font-size: clamp(32px, 10vw, 64px); }
-  .landing-text { margin: 14px auto 22px; font-size: 16px; line-height: 1.5; }
-  .hero-actions, .hero-highlights { justify-content: center; }
-  .landing-page :is(.primary-btn,.secondary-btn) { font-size: 14px; padding: 10px 18px; gap: 8px; min-height: 48px; }
-  .hero-highlights { margin-top: 20px; gap: 6px 14px; font-size: 12px; }
-  .section-intro, .section-map, .section-plans { padding-block: calc(52px + env(safe-area-inset-top)) calc(52px + env(safe-area-inset-bottom)); }
+  .hero-content { width: 100%; }
+  .site-title { font-size: clamp(32px, 10.6vw, 72px); }
+  .landing-text { margin: 22px auto 28px; font-size: 16px; line-height: 1.5; }
+  .hero-actions { justify-content: center; gap: 18px; }
+  .landing-page :is(.primary-btn,.secondary-btn) { font-size: 14px; gap: 8px; min-height: 46px; }
+  .section-map, .section-plans { padding-block: calc(52px + env(safe-area-inset-top)) calc(52px + env(safe-area-inset-bottom)); }
   .intro-subtitle { font-size: 14px; margin: 12px 0 24px; }
-  .features-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
-  .feature-card { min-height: 138px; padding: 20px; border-radius: 21px; }
-  .feature-global {
-    grid-area: 1 / 1;
-    padding-bottom: min(calc(46% + 18px), 230px);
-    .feature-art { width: min(100%, 460px); right: 50%; translate: 50% 0; }
-  }
-  .feature-title { font-size: 19px; }
-  .feature-desc { margin-top: 6px; font-size: 13px; line-height: 1.65; }
   .plan-controls {
     display: flex;
     gap: 8px;
@@ -659,19 +653,20 @@ html.landing-viewport {
       background: var(--glass);
     }
   }
-  .plans-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; padding: 2px 0 14px; }
+  .plans-grid { display: flex; scrollbar-width: none; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; padding: 2px 0 14px; }
+  .plan-face { min-height: 144px; padding-block: 20px; }
+  .plans-grid::-webkit-scrollbar { display: none; }
   .landing-plan-card { flex: 0 0 min(91%,360px); scroll-snap-align: center; }
   .landing-plan-card:only-child { margin: auto; flex-basis: min(100%,420px); }
 }
 @media (max-width: 360px) {
   .hero-actions { gap: 8px; }
   .landing-page :is(.primary-btn,.secondary-btn) { padding-inline: 11px; gap: 6px; }
-  .hero-art { height: min(106vw, 41svh); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .is-loaded .hero-earth { animation: earth-approach 4s cubic-bezier(.16,.7,.23,1) both; }
-  @keyframes earth-approach { from { transform: scale(.84); } }
-  .is-loaded .hero-content { animation: hero-in .65s ease-out both; }
+  .is-loaded .hero-earth { animation: earth-approach 2.4s cubic-bezier(.16,.7,.23,1) both; }
+  @keyframes earth-approach { from { transform: scale(.95); } }
+  .is-loaded .hero-content { animation: hero-in .65s ease-out backwards; }
   @keyframes hero-in { from { opacity: 0; transform: translateY(12px); } }
 }
 @media (prefers-reduced-motion: reduce) {
