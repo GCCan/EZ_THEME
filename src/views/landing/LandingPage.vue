@@ -205,7 +205,9 @@ let entranceFrame;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const atlas = ref(null);
 const startFrame = ref(null);
-const camera = { progress: 0, lon: 151, lat: 32 };
+const mobile = matchMedia('(max-width: 900px), (pointer: coarse)');
+const home = mobile.matches ? [135, 18] : [151, 32];
+const camera = { progress: 0, home, lon: home[0], lat: home[1] };
 let layoutObserver;
 
 const goToSection = (index) => {
@@ -217,7 +219,6 @@ const goToSection = (index) => {
 let scrollFrame;
 let scrollEnd;
 let frames;
-const mobile = matchMedia('(max-width: 900px), (pointer: coarse)');
 const nativeFlight = CSS.supports('animation-timeline: scroll(root block)') &&
   CSS.supports('animation-range: 0px 100px') && CSS.supports('animation-duration: auto');
 const measureScene = () => {
@@ -299,6 +300,7 @@ const updateScene = now => {
   const remaining = progress <= .9 ? .95 - progress : 5 * (1 - progress) ** 2;
   const y = dy * (1 - t) - remaining * height;
   if (!frames.native) {
+    frames.flight.style.setProperty('--sun-opacity', 1 - ramp(progress, .12, .62));
     const scale = 1 + (ratio - 1) * (1 - t);
     frames.flight.style.transform = `translate3d(${dx * (1 - t)}px,${y}px,0) scale(${scale})`;
   }

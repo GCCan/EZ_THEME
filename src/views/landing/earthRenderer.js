@@ -18,6 +18,9 @@ uniform float seconds;
 uniform float drift;
 uniform float flight;
 uniform float surfaceEnd;
+#ifdef MOBILE_GLOBE
+uniform bool sunlight;
+#endif
 uniform sampler2D noiseMap;
 
 // Warp a tileable noise field in longitude/latitude so the cloud bands move
@@ -105,7 +108,12 @@ void main() {
   float exposure = .24 + .76*smoothstep(0.,1.2,seconds);
 
   vec3 color = vec3(0.);
+#ifdef MOBILE_GLOBE
+  // The light pass is independent of longitude and can be reused while rotating.
+  if (!sunlight && altitude <= 0.) color = globe(r, facing*r, dawn, network);
+#else
   if (altitude <= 0.) color = globe(r, facing*r, dawn, network);
+#endif
 
   if (altitude > 0.) {
     float disc = 1. - smoothstep(.013,.016,distanceToSun);
@@ -138,6 +146,12 @@ void main() {
   color += network * (vec3(.19,.4,.66)*edge + vec3(.11,.2,.37)*density * (.28 + facing));
   color *= mix(exposure,1.,flight) * (1. - smoothstep(.21,.3,altitude));
   float alpha = max(altitude <= 0. ? 1. : 0., min(1., max(color.r,max(color.g,color.b))));
+#ifdef MOBILE_GLOBE
+  if (sunlight) {
+    color *= smoothstep(.32,.92,facing);
+    alpha = clamp(max(color.r,max(color.g,color.b)),0.,1.);
+  }
+#endif
   // Fade within the drawing buffer instead of repainting a full-size CSS mask.
   float fade = clamp((surfaceEnd - y) / .22, 0., 1.) * clamp(y * 10., 0., 1.);
   gl_FragColor = vec4(color,alpha) * fade;
@@ -159,10 +173,11 @@ function cloudNoise(gl) {
   return noise
 }
 
-export function drawEarth(canvas, image, opening, onReady, camera) {
+export function drawEarth(canvas, image, opening, onReady, camera, sunCanvas) {
   const gl = canvas.getContext('webgl', { antialias: false, depth: false, powerPreference: 'low-power' })
   if (!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < image.width) return
-  const mobile = Boolean(camera && matchMedia('(max-width: 900px), (pointer: coarse)').matches)
+  const sun = sunCanvas?.getContext('2d')
+  const mobile = Boolean(sun)
   const source = mobile ? '#define MOBILE_GLOBE\n' + fragment : fragment
   const program = gl.createProgram()
   for (const [kind, src] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, source]]) {
@@ -197,6 +212,8 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
   const drift = gl.getUniformLocation(program, 'drift')
   const center = gl.getUniformLocation(program, 'viewCenter')
   const seconds = gl.getUniformLocation(program, 'seconds')
+  const sunlight = gl.getUniformLocation(program, 'sunlight')
+  let lightReady = false
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let visible = true, frame, last, elapsed = 0, ready = false
   let finished = !opening
@@ -204,24 +221,35 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
   function invalidate() {
     if (frame == null && visible && !document.hidden && fullSize) frame = requestAnimationFrame(render)
   }
-  // Scroll and camera animations already run inside requestAnimationFrame.
-  // Draw their current pose immediately instead of queuing a second frame.
   function updatePose(now) {
-    if (!mobile || now == null || !visible || document.hidden || !fullSize) return invalidate()
-    cancelAnimationFrame(frame)
-    render(now, true)
+    // The scroll timeline composites the last surface and the cached sun.
+    // Only a change of geographic position needs another map draw.
+    if (mobile && now != null && ready && camera.traveling) return
+    invalidate()
   }
-  function render(now, poseChanged = false) {
+  function render(now) {
     frame = null
-    const progress = camera?.progress || 0
-    const mobileMap = mobile && progress === 1
-    const idle = finished && !camera?.moving && progress === previous
-    const interval = idle ? 40 : mobile && progress === 0 ? 30 : 0
-    if (!poseChanged && !motion.matches && last != null && now - last < interval) {
+    const progress = mobile ? 1 : camera?.progress || 0
+    const mobileMap = mobile && camera.progress > 0
+    if (mobile && !lightReady) {
+      gl.uniform1i(sunlight, 1)
+      gl.uniform1f(surfaceEnd, 1.25)
+      gl.uniform1f(seconds, 7)
+      gl.uniform1f(flight, 0)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      sunCanvas.width = sunCanvas.height = fullSize
+      sun.drawImage(canvas, 0, 0)
+      gl.uniform1i(sunlight, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      lightReady = true
+    }
+    const idle = (mobile || finished) && !camera?.moving && progress === previous
+    const interval = idle ? (mobile ? 100 : 40) : 0
+    if (!motion.matches && last != null && now - last < interval) {
       invalidate()
       return
     }
-    gl.uniform1f(surfaceEnd, camera?.surfaceEnd ?? 1.25)
+    gl.uniform1f(surfaceEnd, mobile ? 1.25 : camera?.surfaceEnd ?? 1.25)
     const dt = last == null ? 0 : Math.min(now - last, 100)
     elapsed += dt
     previous = progress
@@ -236,7 +264,7 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
     const lon = driftLon + (delta - 360 * Math.round(delta / 360)) * blend
     const lat = 21.2 + ((camera?.lat ?? 21.2) - 21.2) * blend
     gl.uniform2f(center, lon * Math.PI / 180, lat * Math.PI / 180)
-    finished ||= motion.matches || elapsed >= 7000
+    finished ||= mobile || motion.matches || elapsed >= 7000
     gl.uniform1f(seconds, finished ? 7 : elapsed / 1000)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     if (!ready) {
@@ -256,8 +284,11 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
   const resize = new ResizeObserver(() => {
     const density = camera ? Math.max(2, devicePixelRatio) : devicePixelRatio
     // Keep one backing store through sunrise, scroll and drag on iOS.
-    const size = Math.min(mobile ? 768 : 1920, Math.ceil(canvas.clientWidth * density))
+    const size = mobile
+      ? Math.min(1536, Math.ceil(canvas.clientWidth * density * 1.5))
+      : Math.min(1920, Math.ceil(canvas.clientWidth * density))
     if (size === fullSize) return
+    lightReady = false
     fullSize = size
     if (size) {
       canvas.width = canvas.height = size

@@ -181,7 +181,7 @@ function focusRoute() {
   const [lon, lat] = view.value;
   const [toLon, toLat] = active.value
     ? routeFocus(start.value, vector(coordinates(active.value.code)))
-    : [gateway.value === 'shanghai' ? 151 : 142, gateway.value === 'shanghai' ? 32 : 27];
+    : gateway.value === 'shanghai' ? props.camera.home : [142, 27];
   const delta = toLon - lon - 360 * Math.round((toLon - lon) / 360);
   const begin = performance.now();
   const tick = now => {
@@ -393,6 +393,15 @@ onUnmounted(() => {
   animation: reveal-network auto linear both;
   animation-timeline: scroll(root block);
   animation-range: var(--flight-start) var(--flight-end);
+}
+.scroll-flight :deep(.sun-layer) {
+  animation: fade-sun auto linear both;
+  animation-timeline: scroll(root block);
+  animation-range: var(--flight-start) var(--flight-end);
+}
+@keyframes fade-sun {
+  0%, 12% { opacity: 1; }
+  62%, 100% { opacity: 0; }
 }
 @keyframes reveal-network {
   0%, 67% { opacity: 0; }

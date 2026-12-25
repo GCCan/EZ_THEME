@@ -27,6 +27,9 @@
       </g>
     </svg>
     <canvas v-if="mounted" ref="canvas" @webglcontextlost="release"></canvas>
+    <div v-if="mounted && layered" class="sun-layer">
+      <canvas ref="sun"></canvas>
+    </div>
   </div>
 </template>
 
@@ -37,6 +40,8 @@ import marble from '@/assets/images/black-marble-2016.jpg';
 
 const props = defineProps({ opening: Boolean, camera: Object });
 const ready = ref(false);
+const sun = ref(null);
+const layered = ref(false);
 const emit = defineEmits(['fallback', 'ready']);
 const canvas = ref(null);
 const mounted = ref(false);
@@ -49,6 +54,7 @@ function release() {
   mounted.value = false;
 }
 onMounted(async () => {
+  layered.value = Boolean(props.camera && matchMedia('(max-width: 900px), (pointer: coarse)').matches);
   mounted.value = true;
   await nextTick();
   const image = new Image();
@@ -56,7 +62,7 @@ onMounted(async () => {
   try {
     await image.decode();
     if (!canvas.value) return;
-    stop = drawEarth(canvas.value, image, props.opening, () => { ready.value = true; emit('ready'); }, props.camera);
+    stop = drawEarth(canvas.value, image, props.opening, () => { ready.value = true; emit('ready'); }, props.camera, sun.value);
     if (!stop) release();
   } catch {
     release();
@@ -83,7 +89,19 @@ const stars = [112, 54, 26].map((count, layer) => Array.from({ length: count }, 
 .orbits { position: relative; aspect-ratio: 1; color: var(--sky-stars); pointer-events: none; }
 svg, canvas { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 canvas { inset: -15%; width: 130%; height: 130%; }
+.sun-layer {
+  position: absolute;
+  inset: 0;
+  opacity: var(--sun-opacity, 0);
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: no-preference) {
+  .sun-layer canvas { animation: sunrise 4.2s ease both; }
+  @keyframes sunrise {
+    from { opacity: 0; transform: translate(.45%, 1%); }
+    68% { opacity: 1; }
+    to { opacity: .88; transform: none; }
+  }
   .fallback.loading { animation: reveal .8s .6s ease both; }
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 901px) and (pointer: fine) {
