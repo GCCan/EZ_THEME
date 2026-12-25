@@ -25,7 +25,7 @@
       <section class="fullpage-section section-hero">
         <div class="hero-container">
           <div class="hero-art">
-            <OrbitalScene opening :camera="camera" class="hero-earth" />
+            <div ref="startFrame" class="hero-earth" aria-hidden="true"></div>
           </div>
           <div class="hero-content">
             <h1 class="site-title">
@@ -41,7 +41,7 @@
       </section>
 
       <section class="fullpage-section section-map">
-        <NodeMap ref="atlas" :labels="mapLabels" :locale="locale" :regions="siteConfig.nodeRegions" />
+        <NodeMap ref="atlas" :camera="camera" :labels="mapLabels" :locale="locale" :regions="siteConfig.nodeRegions" />
       </section>
 
       <!-- 第三屏：套餐页 -->
@@ -126,7 +126,6 @@ import { SITE_CONFIG } from '@/utils/baseConfig';
 import { useI18n } from 'vue-i18n';
 import mapMessages from '@/i18n/nodeMap';
 import NodeMap from './NodeMap.vue';
-import OrbitalScene from './OrbitalScene.vue';
 import LanguageSelector from '@/components/common/LanguageSelector.vue';
 import { IconChevronDown, IconArrowLeft, IconArrowRight, IconCheck } from '@tabler/icons-vue';
 
@@ -205,7 +204,9 @@ let entranceFrame;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const atlas = ref(null);
-const camera = { progress: 0, mapBounds: () => atlas.value?.mapBounds() };
+const startFrame = ref(null);
+const camera = { progress: 0, lon: 151, lat: 32 };
+let layoutObserver;
 
 const goToSection = (index) => {
   if (index < 0 || index >= sectionLabels.value.length || isTransitioning.value) return;
@@ -214,7 +215,7 @@ const goToSection = (index) => {
 };
 // Native document scroll remains the only timeline, including on touch screens.
 let scrollFrame;
-let lastProgress;
+
 const ramp = (value, start, end) => {
   const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
   return t * t * (3 - 2 * t);
@@ -227,39 +228,36 @@ const updateScene = () => {
   const hero = sections[0].getBoundingClientRect();
   const middle = window.innerHeight / 2;
   currentSection.value = sections[2].getBoundingClientRect().top <= middle ? 2 : hero.bottom <= middle ? 1 : 0;
-  const p = reducedMotion.matches ? 0 : Math.min(1, Math.max(0, -hero.top / hero.height));
+  const p = Math.min(1, Math.max(0, -hero.top / hero.height));
+  const start = startFrame.value.getBoundingClientRect();
+  const end = atlas.value?.frame()?.getBoundingClientRect();
+  if (!end?.width) return;
   const style = sections[0].style;
   const map = sections[1].style;
-  if (reducedMotion.matches) {
-    if (lastProgress !== undefined) {
-      for (const key of ['--lift', '--zoom', '--earth-opacity', '--copy-opacity', '--copy-events']) style.removeProperty(key);
-      for (const key of ['--map-rise', '--map-title', '--map-opacity', '--origin', '--routes', '--cities']) {
-        map.removeProperty(key);
-      }
-      camera.progress = 0;
-      camera.resume?.();
-      lastProgress = undefined;
-    }
-    return;
+  const reduced = reducedMotion.matches;
+  const progress = reduced ? 1 : p;
+  const t = ramp(progress, .02, .97);
+  const scale = 1 + (start.width / end.width - 1) * (1 - t);
+  // Interpolate the two measured frames in viewport space. Once docked,
+  // the planet scrolls away with the network section just like its controls.
+  const x = (start.left - end.left) * (1 - t);
+  const y = (start.top - end.top + hero.height) * (1 - t) - (1 - progress) * hero.height;
+  const lowerEdge = (hero.height - (start.top - hero.top)) / start.width;
+  map.setProperty('--planet-transform', `translate3d(${x}px,${y}px,0) scale(${scale})`);
+  const fade = (.15 + lowerEdge) / 1.3;
+  map.setProperty('--surface-end', (fade + (1.2 - fade) * t) * 100 + '%');
+  map.setProperty('--heading-shift', Math.min(0, y) + 'px');
+  map.setProperty('--network-copy', ramp(progress, .47, .86));
+  map.setProperty('--origin', ramp(progress, .66, .76));
+  map.setProperty('--routes', ramp(progress, .68, .98));
+  map.setProperty('--cities', ramp(progress, .72, .91));
+  map.setProperty('--interaction', progress >= .73 ? 'auto' : 'none');
+  style.setProperty('--copy-opacity', reduced ? 1 : 1 - ramp(p, .04, .39));
+  style.setProperty('--copy-events', !reduced && p > .36 ? 'none' : 'auto');
+  if (camera.progress !== progress) {
+    camera.progress = progress;
+    if (reduced) camera.redraw?.();
   }
-  if (lastProgress === p && (p === 0 || p === 1)) return;
-  if (lastProgress === 1) camera.resume?.();
-  camera.progress = lastProgress = p;
-
-  // Keep the map moving in one direction. A return spring here makes the
-  // heading reverse just before the destination settles into place.
-  const rise = .12 * Math.sin(Math.PI * p) ** 2;
-  map.setProperty('--map-rise', -rise * hero.height + 'px');
-  map.setProperty('--map-title', ramp(p, .395, .57));
-  map.setProperty('--map-opacity', ramp(p, .38, .68));
-  map.setProperty('--origin', ramp(p, .5, .65));
-  map.setProperty('--routes', ramp(p, .53, .93));
-  map.setProperty('--cities', ramp(p, .58, .83));
-  style.setProperty('--lift', p * hero.height + 'px');
-  style.setProperty('--zoom', ramp(p, .02, .72));
-  style.setProperty('--earth-opacity', 1 - ramp(p, .38, .76));
-  style.setProperty('--copy-opacity', 1 - ramp(p, .03, .34));
-  style.setProperty('--copy-events', p > .31 ? 'none' : 'auto');
 };
 const requestScene = () => {
   if (scrollFrame == null) scrollFrame = requestAnimationFrame(updateScene);
@@ -278,6 +276,10 @@ onMounted(() => {
   document.head.prepend(themeColor);
   document.documentElement.classList.add('landing-viewport');
   loadPlans();
+  layoutObserver = new ResizeObserver(requestScene);
+  layoutObserver.observe(startFrame.value);
+  layoutObserver.observe(atlas.value.frame());
+  layoutObserver.observe(landingPageRef.value);
   window.addEventListener('scroll', requestScene, { passive: true });
   window.addEventListener('resize', requestScene);
   reducedMotion.addEventListener('change', requestScene);
@@ -287,6 +289,7 @@ onMounted(() => {
 onUnmounted(() => {
   disposed = true;
   plansController.abort();
+  layoutObserver?.disconnect();
   window.removeEventListener('scroll', requestScene);
   window.removeEventListener('resize', requestScene);
   reducedMotion.removeEventListener('change', requestScene);
@@ -382,11 +385,9 @@ html.landing-viewport {
   grid-template-columns: 50% 50%;
   align-items: center;
 }
-.section-hero { --zoom: 0; }
+
 .hero-art {
   position: absolute;
-  transform: translateY(var(--lift, 0px));
-  opacity: var(--earth-opacity, 1);
   inset: 0;
   overflow: hidden;
   pointer-events: none;
@@ -396,13 +397,11 @@ html.landing-viewport {
   position: absolute;
   left: 49%;
   top: 21%;
-  translate: calc(-36vw * var(--zoom)) calc(-10svh * var(--zoom));
-  scale: calc(1 + .38 * var(--zoom));
+  aspect-ratio: 1;
   width: clamp(74vw, 91svh, 90vw);
-  transform-origin: 50% 40%;
 }
 .hero-content:has(:focus-visible) { opacity: 1; }
-.hero-content { pointer-events: var(--copy-events, auto); opacity: var(--copy-opacity, 1); grid-area: 1 / 1; min-width: 0; position: relative; }
+.hero-content { z-index: 2; pointer-events: var(--copy-events, auto); opacity: var(--copy-opacity, 1); grid-area: 1 / 1; min-width: 0; position: relative; }
 .site-title {
   margin: 0;
   font-size: clamp(60px, 7.4vw, 112px);
@@ -627,9 +626,8 @@ html.landing-viewport {
   .hero-earth {
     width: max(161vw, 86svh);
     left: 50%;
-    translate: -50% calc(-27svh * var(--zoom));
+    translate: -50% 0;
     top: 50svh;
-    transform-origin: 50% 32%;
   }
   .hero-content { width: 100%; }
   .site-title { font-size: clamp(32px, 10.6vw, 72px); }
@@ -664,12 +662,11 @@ html.landing-viewport {
   .landing-page :is(.primary-btn,.secondary-btn) { padding-inline: 11px; gap: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .is-loaded .hero-earth { animation: earth-approach 2.4s cubic-bezier(.16,.7,.23,1) both; }
-  @keyframes earth-approach { from { transform: scale(.95); } }
   .is-loaded .hero-content { animation: hero-in .65s ease-out backwards; }
   @keyframes hero-in { from { opacity: 0; transform: translateY(12px); } }
 }
 @media (prefers-reduced-motion: reduce) {
+  .hero-earth { background: url('@/assets/images/earth-night.jpg') center / cover; border-radius: 50%; }
   *, *::before, *::after { transition: none !important; }
 }
 </style>

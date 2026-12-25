@@ -37,12 +37,14 @@ import marble from '@/assets/images/black-marble-2016.jpg';
 
 const props = defineProps({ opening: Boolean, camera: Object });
 const ready = ref(false);
+const emit = defineEmits(['fallback', 'ready']);
 const canvas = ref(null);
 const mounted = ref(false);
 let stop;
 function release() {
   stop?.();
   stop = undefined;
+  if (mounted.value) emit('fallback');
   ready.value = false;
   mounted.value = false;
 }
@@ -54,13 +56,13 @@ onMounted(async () => {
   try {
     await image.decode();
     if (!canvas.value) return;
-    stop = drawEarth(canvas.value, image, props.opening, () => { ready.value = true; }, props.camera);
+    stop = drawEarth(canvas.value, image, props.opening, () => { ready.value = true; emit('ready'); }, props.camera);
     if (!stop) release();
   } catch {
     release();
   }
 });
-onUnmounted(release);
+onUnmounted(() => stop?.());
 
 // Spherical projection and lighting baked from NASA Earth Observatory, Black Marble 2016.
 // https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/

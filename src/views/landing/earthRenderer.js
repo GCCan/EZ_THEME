@@ -13,10 +13,9 @@ const fragment = `
 precision highp float;
 varying vec2 xy;
 uniform sampler2D night;
-uniform float longitude;
+uniform vec2 viewCenter;
 uniform float seconds;
 uniform float drift;
-uniform vec4 atlas;
 uniform float flight;
 uniform sampler2D noiseMap;
 
@@ -33,12 +32,14 @@ float clouds(vec2 uv) {
   return smoothstep(.52,.82,n);
 }
 
-vec3 globe(float r, float facing, float dawn, float unfold) {
+vec3 globe(float r, float facing, float dawn, float network) {
   float z = sqrt(max(0., 1. - r*r));
-  vec2 axis = mat2(.95534,-.29552,-.29552,-.95534) * xy;
-  float lon = atan(axis.x, z*.93233 - axis.y*.36162);
-  float lat = asin(clamp(axis.y*.93233 + z*.36162, -1., 1.));
-  vec2 uv = vec2(longitude + lon/6.283185, .5 - lat/3.141593);
+  float roll = .3 * (1. - network);
+  vec2 axis = mat2(cos(roll),-sin(roll),-sin(roll),-cos(roll)) * xy;
+  float tilt = viewCenter.y;
+  float lon = atan(axis.x, z*cos(tilt) - axis.y*sin(tilt));
+  float lat = asin(clamp(axis.y*cos(tilt) + z*sin(tilt), -1., 1.));
+  vec2 uv = vec2(.5 + (viewCenter.x + lon)/6.283185, .5 - lat/3.141593);
   uv.x = fract(uv.x);
   vec3 surface = texture2D(night, uv).rgb;
   float terrain = max(0., surface.b - .058) * 6.8;
@@ -49,25 +50,26 @@ vec3 globe(float r, float facing, float dawn, float unfold) {
              + texture2D(night, uv+vec2(d.x,-d.y)).r
              + texture2D(night, uv+vec2(-d.x,d.y)).r) * .25;
   float daylight = max(0., facing - z*1.15);
-  float dusk = daylight*daylight*(1.-unfold);
+  float dusk = daylight*daylight*(1.-.8*network);
 
   vec3 color = vec3(.015,.037,.079);
   color += vec3(.155,.211,.285) * terrain * (.39 + dawn*1.35*dusk);
   color += vec3(1.55,.99,.52) * cities * (1. - dusk);
   color += vec3(.68,.35,.09) * max(0., glow - .18);
-  float cloud = clouds(uv) * (1. - unfold) * smoothstep(.05,.19,uv.y);
+  float cloud = clouds(uv) * (1. - .72*network) * smoothstep(.05,.19,uv.y);
   color += cities * vec3(.12,.075,.03) * sin(uv.x*433. + uv.y*114. + drift*1880.);
   color *= 1. - cloud*.23;
   color += vec3(.53,.68,.88) * cloud * (.18 + .68*dusk*dawn);
   color += vec3(1.,.72,.38) * cities * .55 * sin(flight*3.141593);
+  color += network * (vec3(.034,.06,.091) * terrain + vec3(.008,.018,.04));
   return color;
 }
 
 void main() {
-  float unfold = smoothstep(.31,.545,flight);
+  float network = smoothstep(.06,.66,flight);
   float r = length(xy);
   float altitude = r - 1.;
-  if (altitude > .3 && unfold == 0.) discard;
+  if (altitude > .3) discard;
 
   // The sun crosses the limb along its normal. Light first spreads along
   // the tangent, then the visible disc and lens bloom reach peak exposure.
@@ -84,20 +86,8 @@ void main() {
   float exposure = .24 + .76*smoothstep(0.,1.2,seconds);
 
   vec3 color = vec3(0.);
-  if (altitude <= 0.) color = globe(r, facing*r, dawn, unfold);
+  if (altitude <= 0.) color = globe(r, facing*r, dawn, network);
 
-  // Crossfade in screen space. Sampling the spherical coordinates beyond
-  // the limb would duplicate and stretch the coastline into the sky.
-  if (unfold > 0.) {
-    vec2 dest = atlas.xy + xy * atlas.zw;
-    float north = smoothstep(.022,.12,dest.y);
-    float south = 1. - smoothstep(.73,.837,dest.y);
-    float sides = smoothstep(.361,.43,dest.x) * (1. - smoothstep(1.29,1.361,dest.x));
-    vec3 nightMap = texture2D(night, vec2(fract(dest.x), dest.y)).rgb;
-    vec3 lights = vec3(1.35,.93,.59) * pow(max(0., nightMap.r-.149), .68);
-    vec3 planar = north * south * sides * (nightMap * .58 + lights);
-    color = mix(color, planar, unfold);
-  }
   if (altitude > 0.) {
     float disc = 1. - smoothstep(.013,.016,distanceToSun);
     color += vec3(1.6,1.44,1.2)*disc*(1.-smoothstep(.28,.54,flight));
@@ -123,8 +113,9 @@ void main() {
   color += glare * (vec3(.51,.337,.195)*halo + vec3(1.28,1.04,.85)*core
                   + vec3(.51,.44,.34)*streak);
   color = ground + color * (1. - smoothstep(.26,.61,flight));
+  color += network * (vec3(.19,.4,.66)*edge + vec3(.11,.2,.37)*density * (.28 + facing));
   color *= mix(exposure,1.,flight) * (1. - smoothstep(.21,.3,altitude));
-  float alpha = max(altitude <= 0. ? 1. - unfold : 0., min(1., max(color.r,max(color.g,color.b))));
+  float alpha = max(altitude <= 0. ? 1. : 0., min(1., max(color.r,max(color.g,color.b))));
   gl_FragColor = vec4(color,alpha);
 }`
 
@@ -176,9 +167,8 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
   const noise = cloudNoise(gl)
   gl.uniform1i(gl.getUniformLocation(program, 'noiseMap'), 1)
   const flight = gl.getUniformLocation(program, 'flight')
-  const atlas = gl.getUniformLocation(program, 'atlas')
   const drift = gl.getUniformLocation(program, 'drift')
-  const longitude = gl.getUniformLocation(program, 'longitude')
+  const center = gl.getUniformLocation(program, 'viewCenter')
   const seconds = gl.getUniformLocation(program, 'seconds')
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let visible = true, frame, last, elapsed = 0, ready = false
@@ -186,12 +176,8 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
   let previous = 0
   function render(now) {
     const progress = camera?.progress || 0
-    if (progress >= 1) {
-      last = null
-      return
-    }
     // Keep the full frame rate while the projection is changing.
-    if (finished && progress === previous && last != null && now - last < 40) {
+    if (finished && !camera?.moving && progress === previous && last != null && now - last < 40) {
       frame = requestAnimationFrame(render)
       return
     }
@@ -200,19 +186,15 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
     previous = progress
     gl.uniform1f(flight, progress)
     gl.uniform1f(drift, elapsed / 1450000)
-    if (camera && progress > .27) {
-      const map = camera.mapBounds()
-      const box = canvas.getBoundingClientRect()
-      if (map?.width) {
-        // The shifted atlas starts at 50°W, 86°N; 1080 units span 360°.
-        const scale = box.width / (2.6 * map.width)
-        gl.uniform4f(atlas, 130/360 + (box.left + box.width/2 - map.left)/map.width,
-          4/180 + 2*(box.top + box.height/2 - map.top)/map.width, scale, 2*scale)
-      }
-    }
     last = now
-    // Keep East Asia near the visible limb throughout a slow camera drift.
-    gl.uniform1f(longitude, .852 + .032 * Math.sin(elapsed / 38000))
+    const t = Math.min(1, Math.max(0, (progress - .06) / .6))
+    const blend = t*t*(3-2*t)
+    const driftLon = 126.72 + 11.52 * Math.sin(elapsed / 38000)
+    const target = camera?.lon ?? driftLon
+    const delta = target - driftLon
+    const lon = driftLon + (delta - 360 * Math.round(delta / 360)) * blend
+    const lat = 21.2 + ((camera?.lat ?? 21.2) - 21.2) * blend
+    gl.uniform2f(center, lon * Math.PI / 180, lat * Math.PI / 180)
     finished ||= motion.matches || elapsed >= 7000
     gl.uniform1f(seconds, finished ? 7 : elapsed / 1000)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -227,9 +209,9 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
     last = null
     if (visible && !document.hidden) frame = requestAnimationFrame(render)
   }
-  if (camera) camera.resume = sync
+  if (camera) camera.redraw = sync
   const resize = new ResizeObserver(() => {
-    const size = Math.min(1920, Math.ceil(canvas.clientWidth * devicePixelRatio))
+    const size = Math.min(1920, Math.ceil(canvas.clientWidth * (camera ? Math.max(2, devicePixelRatio) : devicePixelRatio)))
     if (!size) return
     canvas.width = canvas.height = size
     gl.viewport(0, 0, size, size)
@@ -249,7 +231,7 @@ export function drawEarth(canvas, image, opening, onReady, camera) {
     resize.disconnect()
     document.removeEventListener('visibilitychange', sync)
     motion.removeEventListener('change', sync)
-    if (camera) delete camera.resume
+    if (camera) delete camera.redraw
     gl.deleteTexture(noise)
     gl.deleteTexture(texture)
     gl.deleteBuffer(buffer)

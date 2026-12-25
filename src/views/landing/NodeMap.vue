@@ -1,51 +1,67 @@
 <template>
   <div class="atlas" @keydown.esc="clearSelection">
-    <h2>{{ labels.title }}</h2>
-    <div class="gateways" role="group" :aria-label="labels.gateways">
-      <span>{{ labels.gateways }}</span>
-      <button v-for="(_, key) in gateways" :key="key" type="button"
-        :aria-pressed="gateway === key" @click="selectGateway(key)">{{ labels[key] }}</button>
-    </div>
-    <p role="status">
-      <span v-if="active" :key="gateway + active.code" class="route-summary">
-        {{ labels[gateway] }} → {{ name(active) }}
-        <span v-if="distance != null"> · {{ labels.distance }} <bdi>{{ distance.toLocaleString(locale) }} km</bdi></span>
-        <span v-if="active.total"> · {{ labels.online }} <bdi>{{ active.online }}/{{ active.total }}</bdi></span>
-        <span v-else-if="active.count"> · {{ active.count }}{{ labels.routes }}</span>
-      </span>
-      <span v-else>{{ labels.diagram }} · {{ caption }}</span>
-    </p>
-    <div ref="viewport" class="viewport" dir="ltr">
-      <div class="world" ref="world">
-        <div class="land" aria-hidden="true"></div>
-        <i v-for="(point, key) in gateways" :key="key" class="origin" :class="{ current: gateway === key }"
-          :style="position(point)" :title="labels[key]"></i>
-        <svg viewBox="0 0 1080 440" aria-hidden="true">
-          <g :key="gateway" :class="{ running: running && inView, redraw: switched }">
-            <g v-for="route in routes" :key="route.code" class="route"
-               :class="{ muted: highlighted && highlighted !== route.code, chosen: highlighted === route.code }"
-               :style="{ '--order': route.order, '--delay': route.delay, '--travel': route.travel }">
-              <path class="arc" :d="route.d" pathLength="100" />
-              <path v-if="running && inView && (!highlighted || highlighted === route.code)" class="beam" :d="route.d" pathLength="100" />
-            </g>
-          </g>
-        </svg>
-        <span class="port-label" :style="position(origin)" aria-hidden="true">{{ labels[gateway] }}</span>
-        <button v-for="point in points" :key="point.code" class="pin" type="button"
-          :class="{ selected: highlighted === point.code, offline: point.online === 0 }"
-          :style="{ ...position(point), '--diameter': 5 + Math.min(4, (point.total || point.count || 1) - 1) + 'px' }"
-          :aria-label="name(point)" :aria-pressed="active === point" @pointerenter="preview($event, point)" @pointerleave="hovered = ''"
-          @click="select(point)">
-          <span v-if="highlighted === point.code" class="tooltip">
-            {{ name(point) }}
-            <small v-if="locale.startsWith('zh') && point.en">{{ point.en }}</small>
-          </span>
-          <span v-else-if="!highlighted && captions[point.code]" :class="captions[point.code]">{{ name(point) }}</span>
-        </button>
+    <div class="network-heading">
+      <h2>{{ labels.title }}</h2>
+      <div v-if="points.length" class="stats">
+        <span><b>{{ points.length }}</b>{{ labels.cities }}</span>
+        <span v-if="total"><b>{{ account ? online + '/' + total : total }}</b>{{ account ? labels.online : (labels.routeLabel || labels.routes) }}</span>
+        <span><b>{{ Object.keys(gateways).length }}</b>{{ labels.gateways }}</span>
       </div>
+      <div class="gateways" role="group" :aria-label="labels.gateways">
+        <button v-for="(_, key) in gateways" :key="key" type="button"
+          :aria-pressed="gateway === key" @click="selectGateway(key)">{{ labels[key] }}</button>
+      </div>
+      <p role="status">
+        <span v-if="active" :key="gateway + active.code" class="route-summary">
+          {{ labels[gateway] }} → {{ name(active) }}
+          <span v-if="distance != null"> · {{ labels.distance }} <bdi>{{ distance.toLocaleString(locale) }} km</bdi></span>
+          <span v-if="active.total"> · {{ labels.online }} <bdi>{{ active.online }}/{{ active.total }}</bdi></span>
+          <span v-else-if="active.count"> · {{ active.count }}{{ labels.routes }}</span>
+        </span>
+        <span v-else>{{ caption }}</span>
+      </p>
     </div>
-    <div class="regions" :class="{ complete: points.length === 14 }">
-      <button v-for="point in cityButtons" :key="point.code" type="button" :aria-pressed="active === point"
+    <div ref="viewport" class="viewport" dir="ltr">
+      <div ref="world" class="world" :class="{ dragging: drag, interactive: ready }"
+        @pointerdown="startDrag" @pointermove="dragTo" @pointerup="stopDrag"
+        @pointercancel="stopDrag" @lostpointercapture="stopDrag">
+        <div class="flight">
+          <OrbitalScene opening :camera="camera" class="planet" @ready="ready = true" @fallback="ready = false" />
+          <div v-if="ready" class="network-overlay">
+            <svg viewBox="0 0 600 600" class="arcs" aria-hidden="true">
+              <g :key="gateway" :class="{ running: running && inView, redraw: switched }">
+                <g v-for="route in routes" :key="route.code" class="route"
+                   :class="{ muted: highlighted && highlighted !== route.code, chosen: highlighted === route.code }"
+                   :style="{ '--order': route.order, '--delay': route.delay, '--travel': route.travel }">
+                  <path class="arc" :d="route.d" pathLength="100" />
+                  <path v-if="running && inView && (!highlighted || highlighted === route.code)" class="beam" :d="route.d" pathLength="100" />
+                </g>
+              </g>
+            </svg>
+            <div v-if="origin.visible" class="origin" :style="position(origin)">
+              <span>{{ labels[gateway] }}</span>
+            </div>
+            <button v-for="point in visiblePoints" :key="point.code" class="pin" type="button" tabindex="-1"
+              :class="{ selected: highlighted === point.code, offline: point.online === 0 }"
+              :style="{ ...position(point), '--diameter': 5 + Math.min(4, (point.total || point.count || 1) - 1) + 'px' }"
+              :aria-label="name(point)" :aria-pressed="active?.code === point.code" @pointerenter="preview($event, point)" @pointerleave="hovered = ''"
+              @click="select(point)">
+              <span v-if="highlighted === point.code" class="tooltip"
+                :class="{ 'align-left': point.x < 120, 'align-right': point.x > 480 }">
+                {{ name(point) }}
+                <small v-if="locale.startsWith('zh') && point.en">{{ point.en }}</small>
+              </span>
+              <span v-else-if="!highlighted && captions[point.code]" :class="captions[point.code]">{{ name(point) }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <button v-if="ready" class="reset-view" type="button" :aria-label="labels.reset" :title="labels.reset" @click="clearSelection">
+        <IconRotateClockwise :size="18" />
+      </button>
+    </div>
+    <div class="regions">
+      <button v-for="point in cityButtons" :key="point.code" type="button" :aria-pressed="active?.code === point.code"
         @pointerenter="preview($event, point)" @pointerleave="hovered = ''"
         @click="select(point)">
         {{ name(point) }}
@@ -59,20 +75,27 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { fetchServerNodes } from '@/api/servers';
-import { cityDistance, coverage, gateways, mapRegions, groupNodes } from './composables/nodeRegions';
+import { IconRotateClockwise } from '@tabler/icons-vue';
+import OrbitalScene from './OrbitalScene.vue';
+import { vector, projection, flightPath, routeFocus, visiblePath } from './composables/globe';
+import { cityDistance, coverage, gateways, entrances, coordinates, mapRegions, groupNodes } from './composables/nodeRegions';
 import { createNodeMonitor } from './composables/nodeMonitor';
 
-const props = defineProps({ labels: Object, locale: String, regions: Array });
+const props = defineProps({ labels: Object, locale: String, regions: Array, camera: { type: Object, required: true } });
+const ready = ref(false);
 const switched = ref(false);
 const hovered = ref('');
 const viewport = ref(null);
 const world = ref(null);
-defineExpose({ mapBounds: () => world.value?.getBoundingClientRect() });
+defineExpose({ frame: () => world.value });
 const account = Boolean(localStorage.getItem('token'));
 const published = mapRegions(props.regions || []);
 const points = ref(account ? [] : published.length ? published : mapRegions(coverage));
 const gateway = ref('shanghai');
-const origin = computed(() => gateways[gateway.value]);
+const start = computed(() => vector(entrances[gateway.value]));
+const view = ref([props.camera.lon, props.camera.lat]);
+const project = computed(() => projection(...view.value));
+const origin = computed(() => project.value(start.value));
 // Keep the button order independent of route geometry and API response order.
 const cityOrder = [
   'HKG', 'MFM', 'TPE', 'SIN', 'CCH', 'TYO', 'AUH',
@@ -83,12 +106,12 @@ const cityButtons = computed(() => [...points.value].sort((a, b) =>
   (rank.get(a.code) ?? rank.size) - (rank.get(b.code) ?? rank.size)
 ));
 // Leave densely clustered destinations to the selectable city list.
-const captions = { FRA: 'above', AUH: 'below', SIN: 'below', TYO: 'east', LAX: 'below', NYC: 'east' };
+const captions = { FRA: 'above', AUH: 'below', SIN: 'below', TYO: 'east', LAX: 'below' };
 const selected = ref('');
 const failed = ref(false);
 const loaded = ref(false);
 const names = computed(() => new Intl.DisplayNames([props.locale], { type: 'region' }));
-const position = point => ({ left: point.x / 10.8 + '%', top: point.y / 4.4 + '%' });
+const position = point => ({ left: point.x / 6 + '%', top: point.y / 6 + '%' });
 const name = point => {
   if (!point.zh) return names.value.of(point.code);
   if (props.locale === 'zh-TW') return ({ MFM: '澳門', TYO: '東京', FRA: '法蘭克福', SFO: '舊金山', LAX: '洛杉磯', DFW: '達拉斯', CMI: '香檳', NYC: '紐約' })[point.code] || point.zh;
@@ -97,54 +120,96 @@ const name = point => {
 const active = computed(() => points.value.find(p => p.code === selected.value));
 const highlighted = computed(() => active.value?.code || hovered.value);
 const distance = computed(() => active.value ? cityDistance(gateway.value, active.value.code) : null);
+const total = computed(() => points.value.reduce((sum, point) => sum + (account ? point.total : point.count || 0), 0));
+const online = computed(() => points.value.reduce((sum, point) => sum + (point.online || 0), 0));
 const caption = computed(() => {
-  if (!account) {
-    if (published.length) return props.labels[gateway.value];
-    const count = points.value.reduce((sum, point) => sum + point.count, 0);
-    return points.value.length + props.labels.cities + ' · ' + count + props.labels.routes;
-  }
   if (failed.value) return props.labels.error;
-  if (!loaded.value) return props.labels.online + ' …';
+  if (account && !loaded.value) return props.labels.online + ' …';
   if (!points.value.length) return props.labels.empty;
-  const sum = key => points.value.reduce((n, point) => n + point[key], 0);
-  return props.labels.online + ' · ' + sum('online') + ' / ' + sum('total');
+  return ready.value ? props.labels.drag : props.labels.diagram;
 });
-const routes = computed(() => {
-  const { x: sx, y: sy } = origin.value;
-  return points.value.map(({ x, y, code }, i) => {
-    const distance = Math.hypot(x - sx, y - sy);
-    const cx = (sx + x) / 2 + (y - sy) * .35;
-    const cy = Math.min(y, sy) - Math.min(160, distance * .32) - (i % 3) * 10;
-    return { code, d: `M${sx} ${sy} Q${cx} ${cy} ${x} ${y}`, order: Math.min(1, distance / 450), delay: Math.min(i, 12) * 26 + 'ms', travel: Math.min(7, 2.6 + distance / 100) + 's' };
-  });
-});
+const journeys = computed(() => points.value.map((point, i) => {
+  const end = vector(coordinates(point.code));
+  const path = flightPath(start.value, end);
+  return { point, end, path, order: Math.min(1, path.length / 110),
+    delay: Math.min(i, 12) * 26 + 'ms', travel: 2 + path.length / 26 + 's' };
+}));
+const visiblePoints = computed(() => journeys.value.map(({ point, end }) =>
+  ({ ...point, ...project.value(end) })).filter(p => p.visible));
+const routes = computed(() => journeys.value.map(({ point, path, order, delay, travel }) => ({
+  code: point.code, d: visiblePath(path, project.value), order, delay, travel
+})).filter(route => route.d));
 
-function center(smooth) {
-  const el = viewport.value;
-  if (!el) return;
-  el.scrollTo({
-    left: el.scrollWidth * (active.value || origin.value).x / 1080 - el.clientWidth / 2,
-    behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant'
-  });
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let animation;
+function orient(lon, lat) {
+  view.value = [lon, lat];
+  Object.assign(props.camera, { lon, lat });
+  if (reduced.matches) props.camera.redraw?.();
+}
+function focusRoute() {
+  cancelAnimationFrame(animation);
+  const [lon, lat] = view.value;
+  const [toLon, toLat] = active.value
+    ? routeFocus(start.value, vector(coordinates(active.value.code)))
+    : [gateway.value === 'shanghai' ? 151 : 142, gateway.value === 'shanghai' ? 32 : 27];
+  const delta = toLon - lon - 360 * Math.round((toLon - lon) / 360);
+  const begin = performance.now();
+  const tick = now => {
+    const p = reduced.matches ? 1 : Math.max(0, Math.min(1, (now - begin) / 920));
+    const eased = p*p*(3-2*p);
+    props.camera.moving = p < 1;
+    orient(lon + delta * eased, lat + (toLat - lat) * eased);
+    if (p < 1) animation = requestAnimationFrame(tick);
+  };
+  tick(begin);
 }
 function selectGateway(key) {
   switched.value = true;
   gateway.value = key;
-  center(true);
+  focusRoute();
 }
 function preview(event, point) {
-  if (event.pointerType === 'mouse') hovered.value = point.code;
+  if (!drag.value && event.pointerType === 'mouse') hovered.value = point.code;
 }
 function clearSelection() {
   hovered.value = selected.value = '';
-  center(true);
+  focusRoute();
 }
 function select(point) {
   hovered.value = '';
-  selected.value = active.value === point ? '' : point.code;
-  center(true);
+  selected.value = selected.value === point.code ? '' : point.code;
+  focusRoute();
+  // The city list can extend below the fold on short screens.
+  if (selected.value && ready.value && world.value.getBoundingClientRect().top < 0) {
+    world.value.scrollIntoView({ block: 'center', behavior: reduced.matches ? 'instant' : 'smooth' });
+  }
 }
-watch(() => points.value.length, () => center(false), { flush: 'post' });
+const drag = ref(null);
+function startDrag(event) {
+  if (!ready.value || !event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
+  cancelAnimationFrame(animation);
+  const el = event.currentTarget;
+  drag.value = { id: event.pointerId, x: event.clientX, y: event.clientY, size: el.clientWidth, view: view.value };
+  props.camera.moving = true;
+  hovered.value = '';
+  el.setPointerCapture(event.pointerId);
+}
+function dragTo(event) {
+  const d = drag.value;
+  if (!d || d.id !== event.pointerId) return;
+  const lon = d.view[0] - (event.clientX - d.x) * 165 / d.size;
+  const lat = d.view[1] + (event.clientY - d.y) * 125 / d.size;
+  orient(lon, Math.max(-80, Math.min(80, lat)));
+}
+function stopDrag(event) {
+  if (drag.value?.id !== event.pointerId) return;
+  props.camera.moving = false;
+  drag.value = null;
+}
+watch(points, list => {
+  if (selected.value && !list.some(point => point.code === selected.value)) clearSelection();
+});
 let observer;
 const inView = ref(false);
 let monitor;
@@ -155,7 +220,6 @@ const sync = () => {
   monitor?.setVisible(running.value);
 };
 onMounted(() => {
-  center(false);
   if (account) monitor = createNodeMonitor(fetchServerNodes, groupNodes, {
     onSuccess(data) { points.value = data; loaded.value = true; failed.value = false; },
     onFailure() { points.value = []; failed.value = true; }
@@ -175,238 +239,245 @@ onMounted(() => {
   document.addEventListener('visibilitychange', sync);
 });
 onUnmounted(() => {
+  cancelAnimationFrame(animation);
   observer?.disconnect();
   monitor?.stop();
   document.removeEventListener('visibilitychange', sync);
 });
 </script>
 
-<style lang="scss" scoped>
+<style scoped lang="scss">
 .atlas {
-  transform: translateY(var(--map-rise, 0px));
   width: 100%;
-  min-width: 0;
-  max-width: 1180px;
+  max-width: 1240px;
   margin: auto;
-  text-align: center;
-  > :is(h2, .gateways, p) {
-    opacity: var(--map-title, 1);
-    text-shadow: 0 2px 10px #050608;
-  }
-  &::before {
-    content: '';
-    position: absolute;
-    inset: -35px 0 auto;
-    height: 225px;
-    z-index: -1;
-    background: radial-gradient(ellipse closest-side, #050608ed, #05060899 63%, transparent);
-    opacity: min(1, calc(3 * var(--map-title, 1)));
-    pointer-events: none;
-  }
-  &:has(:focus-visible) > :is(h2, .gateways, p) { opacity: 1; }
-  .route-summary { display: inline-block; color: #ffe2ac; font-variant-numeric: tabular-nums; }
-  h2 { font-size: clamp(32px, 3.6vw, 54px); line-height: 1.2; letter-spacing: -.035em; font-weight: 600; }
-  p { font-size: 14px; color: var(--muted); margin: 8px 0 10px; min-height: 22px; }
-}
-.atlas .gateways {
-  display: flex;
-  justify-content: center;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 40% 56%;
+  column-gap: 4%;
+  grid-template-rows: auto auto;
+  align-content: center;
   align-items: center;
-  flex-wrap: wrap;
-  margin-top: 14px;
-  gap: 6px;
+}
+.network-heading, .regions, .reset-view {
+  position: relative;
+  z-index: 1;
+  opacity: var(--network-copy, 0);
+  pointer-events: var(--interaction, none);
+  &:focus-within { opacity: 1; }
+}
+.network-heading {
+  align-self: end;
+  h2 { font-size: clamp(32px, 3.6vw, 52px); font-weight: 600; line-height: 1.2; letter-spacing: -.035em; }
+  p { color: var(--muted); font-size: 13px; min-height: 42px; line-height: 1.6; margin: 14px 0 0; text-wrap: balance; }
+  .route-summary { color: #ffe2ae; font-variant-numeric: tabular-nums; }
+}
+.stats {
+  display: flex;
+  gap: clamp(20px, 3vw, 48px);
+  margin: 36px 0 30px;
   color: var(--muted);
-  font-size: 14px;
-  span { margin-inline-end: 6px; }
+  font-size: 13px;
+  span { min-width: 0; overflow-wrap: anywhere; }
+  b { display: block; color: var(--ink); line-height: 1.1; letter-spacing: -.04em; font-size: clamp(26px, 2.6vw, 38px); font-weight: 500; margin-bottom: 7px; }
+}
+.gateways {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff06;
   button {
-    min-height: 44px;
-    padding-inline: 16px;
-    border-radius: 9px;
-    transition: color var(--motion-quick), border-color var(--motion-quick), background-color var(--motion-quick), scale var(--motion-quick);
-    border: 1px solid var(--line);
+    padding: 0 22px;
+    min-height: 40px;
+    color: var(--muted);
     font-size: 14px;
-    &[aria-pressed=true] {
-      color: #ffe1a3;
-      background: #ffbf4817;
-      border-color: #ffd47a88;
-    }
+    border-radius: 9px;
+    transition: background var(--motion-settle), color var(--motion-settle);
+    &[aria-pressed=true] { color: #271d12; background: #f2d9ac; }
+  }
+}
+.regions {
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  gap: 0 6px;
+  button {
+    min-height: 41px;
+    padding: 0 9px;
+    font-size: 14px;
+    border-radius: 8px;
+    color: #c9d1dc;
+    transition: color var(--motion-quick), background-color var(--motion-quick);
+    small { margin-inline-start: 4px; opacity: .65; font-variant-numeric: tabular-nums; }
+    &[aria-pressed=true], &:hover { color: #ffe1ac; background: #ffce8112; }
   }
 }
 .viewport {
-  overflow-x: auto;
-  scrollbar-width: none;
-  background: radial-gradient(ellipse closest-side,#10213599, transparent);
-  opacity: var(--map-opacity, 1);
-  &:has(:focus-visible) { opacity: 1; }
-  &::-webkit-scrollbar { display: none; }
+  grid-area: 1 / 2 / 3 / 3;
+  width: 100%;
+  position: relative;
 }
 .world {
   position: relative;
-  min-width: 850px;
-  overflow: hidden;
-  aspect-ratio: 1080 / 440;
-  mask-image: linear-gradient(90deg, transparent, black 5%, black 95%, transparent);
-  background-image: linear-gradient(#aacfff0a 1px,transparent 1px), linear-gradient(90deg,#aacfff0a 1px,transparent 1px);
-  background-size: 8.3333% 20.4545%;
-  .land, svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .land {
-    // 540 projected pixels span 180 degrees. Crop 12px off the north.
-    opacity: .88;
-
-    transform: translateX(-36.111111%);
-    &::before, &::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      mask-image: linear-gradient(transparent, black 12%, black 87%, transparent);
-      background: url('@/assets/images/black-marble-2016.jpg') center 12% / 100% 122.7273% no-repeat,
-                url('./world.svg') center / 100% 100% no-repeat;
-      background-blend-mode: screen;
-    }
-    &::after { transform: translateX(100%); }
+  width: min(89%, 68svh, 610px);
+  aspect-ratio: 1;
+  margin: auto;
+  &.interactive {
+    cursor: grab;
+    pointer-events: var(--interaction, none);
+    touch-action: pan-y pinch-zoom;
   }
-  svg { fill: none; }
+  user-select: none;
+  -webkit-user-select: none;
+  &.dragging { cursor: grabbing; }
 }
-.route {
-  stroke: #b6d9ff;
-  stroke-width: 1;
-  transition: opacity var(--motion-settle), stroke var(--motion-settle), stroke-width var(--motion-quick);
-  .arc { stroke-opacity: .73; }
-  &.muted { opacity: .12; }
-  &.chosen { stroke: #ffe0a2; stroke-width: 1.6; }
+.flight, .network-overlay, .arcs {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-.beam {
-  stroke: #fff2d8;
-  stroke-width: 2;
-  stroke-dasharray: 2 98;
-  stroke-linecap: round;
-  opacity: 0;
+.flight {
+  transform-origin: top left;
+  transform: var(--planet-transform);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .origin, .port-label { opacity: var(--origin, 1); }
-  .atlas .pin, .regions { opacity: var(--cities, 1); }
-  .atlas .pin.selected { opacity: 1; }
-  .atlas:has(:focus-visible) :is(.pin, .origin, .port-label, .regions) { opacity: 1; }
-  .arc {
-    stroke-dasharray: 100;
-    stroke-dashoffset: clamp(0, calc(100 - var(--routes, 1) * 135 + var(--order) * 35), 100);
-  }
-  .chosen .arc, .atlas:has(:focus-visible) .arc { stroke-dashoffset: 0; }
-  .redraw .arc { animation: trace .72s var(--ease-out) var(--delay) backwards; }
-  .tooltip, .route-summary { animation: map-reveal var(--motion-settle) var(--ease-out); }
-  .gateways button:active, .regions button:active { scale: .96; }
-  .pin::after { transition: scale var(--motion-quick), background-color var(--motion-quick); }
-  .pin.selected::after { scale: 1.25; }
-  .running { --beam-strength: var(--cities, 1); }
-  .running .beam { animation: travel var(--travel) ease-in-out calc(.55s + var(--delay) * 3) infinite; }
-  .origin.current::before, .origin.current::after {
+.planet {
+  width: 100%;
+  &::before {
     content: '';
     position: absolute;
-    inset: -5px;
-    border: 1px solid #ffda96;
-    border-radius: inherit;
-    animation: wave 3.2s ease-out infinite;
-  }
-  .origin.current::after { animation-delay: -1.6s; }
-}
-@keyframes trace { from { stroke-dashoffset: 100; } }
-@keyframes map-reveal { from { opacity: 0; translate: 0 4px; } }
-@keyframes travel {
-  0% { stroke-dashoffset: 0; }
-  12%, 65% { opacity: var(--beam-strength); }
-  82%, 100% { stroke-dashoffset: -98; opacity: 0; }
-}
-@keyframes wave { from { opacity: .9; } to { opacity: 0; transform: scale(3.6); } }
-.port-label, .pin span {
-  position: absolute;
-  font-size: 12px;
-  font-weight: 500;
-  color: #e1edfa;
-  white-space: nowrap;
-  text-shadow: 0 1px 3px #02060b, 0 0 7px #02060b;
-  pointer-events: none;
-}
-.port-label { transform: translate(-100%, -100%); margin: -6px 0 0 -10px; color: #ffe0a2; }
-.origin {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  z-index: 2;
-  pointer-events: none;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  border: 2px solid #ffd47a;
-  background: #142039;
-  &.current {
-    background: #fff1c5;
-    box-shadow: 0 0 0 3px #ffb95366, 0 0 12px 3px #ffae48;
+    inset: -17%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, transparent 72%, #346bb628 75%, transparent 100%);
+    opacity: var(--origin, 0);
   }
 }
-.atlas .pin {
+.planet :deep(canvas), .planet :deep(svg) {
+  mask-image: linear-gradient(transparent 0%, black 10%, black calc(var(--surface-end, 125%) - 22%), transparent var(--surface-end, 125%));
+}
+.arcs { overflow: visible; fill: none; }
+.route {
+  stroke: #bbddff;
+  stroke-width: 1.45;
+  transition: opacity var(--motion-settle), stroke var(--motion-quick);
+  .arc { stroke-opacity: .82; }
+  &.muted { opacity: .14; }
+  &.chosen { stroke: #ffda97; stroke-width: 2.2; }
+}
+.beam {
+  stroke: #fff3cf;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 98;
+  opacity: 0;
+}
+.origin, .atlas .pin {
   position: absolute;
-  width: 14px;
-  height: 14px;
   transform: translate(-50%, -50%);
   display: grid;
   place-items: center;
   border-radius: 50%;
+  &::after { content: ''; border-radius: 50%; }
+  span {
+    position: absolute;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 500;
+    text-shadow: 0 1px 4px #000, 0 0 6px #000;
+    pointer-events: none;
+  }
+}
+.origin {
+  z-index: 1;
+  width: 11px;
+  height: 11px;
+  background: #fff5c7;
+  box-shadow: 0 0 0 3px #ffcd7399, 0 0 14px 5px #ffb744;
+  span { right: 21px; bottom: 9px; color: #ffdfa2; }
+}
+.atlas .pin {
+  pointer-events: var(--interaction, none);
+  width: 15px;
+  height: 15px;
   &::after {
-    content: '';
     width: var(--diameter);
     height: var(--diameter);
-    background: #ecffff;
-    border-radius: 50%;
-    box-shadow: 0 0 0 3px #bad8ff26, 0 0 10px 2px #71b6ff9c;
+    background: #f5fbff;
+    box-shadow: 0 0 0 3px #a4dbff33, 0 0 9px 3px #53b5fa94;
   }
-  &.offline::after { background: #aaaec1; box-shadow: 0 0 0 5px #777d9744; }
-  &.selected, &:hover, &:focus-visible { z-index: 3; outline: 1px solid var(--accent); }
-  &.selected:not(.offline)::after { background: #ffe0a2; box-shadow: 0 0 12px #ffbf72; }
-  .above { bottom: 18px; }
-  .below { top: 18px; }
+  &.offline::after { background: #90939f; box-shadow: none; }
+  &.selected { z-index: 2; }
+  &.selected:not(.offline)::after { background: #ffe2b0; box-shadow: 0 0 0 4px #ffde9966, 0 0 14px #ffc066; }
+  .above { bottom: 19px; }
+  .below { top: 19px; }
   .east { left: 20px; }
   .tooltip {
-    small { display: block; color: var(--muted); font-size: 11px; }
-    bottom: 24px;
-    background: #101925ed;
-    border: 1px solid #ffde9e66;
-    border-radius: 6px;
-    padding: 6px 12px;
-    font-size: 14px;
-    color: #ffdfaa;
-  }
-}
-.regions {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0 8px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  button {
-    min-height: 44px;
-    padding: 0 13px;
+    bottom: 23px;
+    &.align-left { left: 0; }
+    &.align-right { right: 0; }
     border-radius: 8px;
-    color: #c2c9d3;
-    font-size: 14px;
-    transition: color var(--motion-quick), background-color var(--motion-quick), scale var(--motion-quick);
-    &[aria-pressed=true], &:hover { color: #ffe1ac; background: #ffce810d; }
-    small { margin-inline-start: 4px; font-variant-numeric: tabular-nums; opacity: .7; }
+    border: 1px solid #ffffff35;
+    padding: 6px 12px;
+    background: #080e18ee;
+    color: #ffe2ae;
+    small { display: block; color: var(--muted); }
   }
 }
-@media (min-width: 1000px) {
-  .regions.complete {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    max-width: 960px;
-    margin-inline: auto;
-    button { padding-inline: 6px; }
-  }
-  .viewport { max-width: clamp(850px, 112svh, 1180px); margin-inline: auto; }
+.atlas .reset-view {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  background: #10141bd9;
+  &:hover { border-color: #ffffff66; }
 }
-@media (max-width: 800px) {
-  .atlas p { font-size: 13px; }
-  .viewport { margin-inline: -7vw; mask-image: linear-gradient(90deg,transparent,black 7%,black 93%,transparent); }
-  .regions button { padding: 0 10px; font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) {
+  .origin { opacity: var(--origin, 0); }
+  .atlas .pin, .regions { opacity: var(--cities, 0); }
+  .arc {
+    stroke-dasharray: 100;
+    stroke-dashoffset: clamp(0, calc(100 - var(--routes, 0) * 135 + var(--order) * 35), 100);
+  }
+  .redraw .arc { animation: trace .82s var(--ease-out) var(--delay) backwards; }
+  .running .beam { animation: travel var(--travel) ease-in-out calc(.5s + var(--delay) * 3) infinite; }
+  .origin::after { position: absolute; inset: -4px; border: 1px solid #ffdb8e; animation: wave 3s ease-out infinite; }
+  .tooltip, .route-summary { animation: reveal var(--motion-settle) var(--ease-out); }
+}
+@keyframes trace { from { stroke-dashoffset: 100; } }
+@keyframes travel {
+  0% { stroke-dashoffset: 0; }
+  12%, 65% { opacity: var(--routes, 0); }
+  82%, 100% { stroke-dashoffset: -98; opacity: 0; }
+}
+@keyframes wave { from { opacity: .9; } to { opacity: 0; transform: scale(3.8); } }
+@keyframes reveal { from { opacity: 0; translate: 0 4px; } }
+@media (max-width: 900px) {
+  .atlas { grid-template-columns: 100%; grid-template-rows: auto auto auto; text-align: center; }
+  .network-heading { translate: 0 var(--heading-shift, 0px); }
+  .viewport { grid-area: 2 / 1; margin: 12px auto 24px; max-width: 560px; }
+  .world { width: min(88%, 44svh); }
+  .stats {
+    justify-content: center;
+    margin: 18px auto;
+    gap: 24px;
+    span { font-size: 12px; }
+    b { font-size: 24px; margin-bottom: 4px; }
+  }
+  .regions { justify-content: center; gap: 0 3px; padding-top: 9px; }
+  .regions button { padding: 0 8px; font-size: 13px; }
+  .network-heading p { margin-top: 10px; }
+  .atlas .pin span:not(.tooltip) { display: none; }
+  .atlas .pin::after { max-width: 6px; max-height: 6px; }
+  .origin { width: 8px; height: 8px; }
+  .pin .tooltip { font-size: 12px; padding: 4px 8px; }
 }
 </style>

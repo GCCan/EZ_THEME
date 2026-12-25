@@ -20,7 +20,7 @@ const cities = {
 export function project(lon, lat) {
   return { x: ((lon + 410) % 360) * 3, y: (86 - lat) * 3 };
 }
-const entrances = { shanghai: [121.47, 31.23], shenzhen: [114.06, 22.54] };
+export const entrances = { shanghai: [121.47, 31.23], shenzhen: [114.06, 22.54] };
 export const gateways = Object.fromEntries(
   Object.entries(entrances).map(([key, coords]) => [key, project(...coords)])
 );
@@ -65,6 +65,10 @@ const regions = {
   FI: [25,60,'芬兰|finland'], SE: [18,59,'瑞典|sweden'], PL: [21,52,'波兰|poland'],
   NZ: [175,-37,'新西兰|new zealand'], MX: [-99,19,'墨西哥|mexico'], AR: [-58,-35,'阿根廷|argentina']
 };
+
+export function coordinates(code) {
+  return (cities[code] || regions[code]).slice(0, 2);
+}
 
 const patterns = Object.entries(regions).map(([code, [, , aliases]]) =>
   [code, new RegExp('(?:^|[^a-z])(?:' + code + '|' + aliases + ')(?![a-z])', 'i')]);
